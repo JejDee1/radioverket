@@ -8,8 +8,8 @@ Samma app-kod som på Canvas-sidan "Radioverket — C52 Aurora Kontrollpanel" (`
 
 Knappen högst upp växlar med ett klick: **Mobilstation → Handjagare → Radioverket**. Radions tillstånd (kanal, volym, scan, effekt, CTCSS, tangentlås, anropsbuffert, logg) är gemensamt och följer med mellan lägena.
 
-* **Mobilstation** – fordonsmonterad manöverenhet med fäste, vinklat hölje, högtalargaller, bakgrundsbelysta gummiknappar (natt: grön/orange), LCD och stavmick med spiralsladd och PTT.
-* **Handjagare** – manöverpanelen med LCD, softkeys, navigeringstangenter, sifferknappar och PTT.
+* **Mobilstation** – bred bilradiofront efter foto: kylflänsar, gulgrön punktmatris-LCD, blå ovala A–D, 4×4 knappsats och Radioverket där Ericsson-märket satt. Handmikrofon med PTT är kopplad till mikrofonuttaget till vänster.
+* **Handjagare** – upprätt handradio efter foto: toppratt, PÅ/AV, M, S, antenn, Radioverket över den gulgröna LCD:n, 4×4 knappsats, högtalarspringor och PTT på vänster sidokant.
 * **Radioverket** – Radioverkets egen moderna panel: kanalbank med sök och grupper, VU-mätare, stor PTT (håll eller lås på), snabbval, 5-ton/DTMF, statusrad och aktivitetslogg.
 
 Alla tre lägen ryms på en mobilskärm (100dvh, ingen vertikal scroll).
@@ -29,9 +29,15 @@ Sändning: håll Mellanslag, tryck och håll PTT med mus/touch.
 **Marin VHF**: varje kanal visar benämning enligt svensk kanaltabell, fartygets TX-frekvens, kustens TX-frekvens (RX i radion) och simplex/duplex. Kanal 70 (DSC), 87B/88B (AIS) och ASM 2027/2028 ingår inte med flit.
 Obs: 156–162 MHz kräver **C54/TRX3001 C-hårdvara** (146–174 MHz). C52 med TRX3001 B täcker 68–88 MHz, så de marina kanalerna är bara simulerade.
 
-Operatören i simulatorn är en **licensierad radioamatör**. Sänd aldrig utan giltigt tillstånd.
+Sänd aldrig utan giltigt tillstånd.
 
 Källor: PTSFS 2025:1 (69 MHz), SSA distrikt 0 (70,1375 MHz), svensk Wikipedia "Marin VHF" (kanaltabell och kustradiostationer – kan vara inaktuella).
+
+## Repeatrar GBG
+
+18 verifierade amatörrrepeatrar i Göteborgsområdet, egen filtergrupp **Repeatrar GBG**. RX är repeaterns utfrekvens, TX är infrekvensen. Ingen ligger inom 68–88 MHz, så de är markerade som utanför C52:s band och bara simulerade.
+
+Källor: RepeaterBook och https://sk6ag.org/repeaterinfo/. Göteborgs analoga 2 m-repeater RV52 (145,650 MHz) och 70 cm-repeater RU372 (434,650 MHz) är inte med eftersom källan inte anger infrekvensen.
 
 ## Köra
 

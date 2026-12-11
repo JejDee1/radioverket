@@ -7,8 +7,8 @@ const LOGO = "asset:rv-v2-horiz-dark.png";
 
 /* ───────── Kanalbank (simulator) ───────── */
 type Pw = 1 | 5 | 25;
-type Grp = "K25" | "K5" | "AK" | "AM" | "MA";
-interface Ch { code: string; short: string; name: string; mhz: number; rx: number; dup: boolean; w: Pw; g: Grp; note?: string }
+type Grp = "K25" | "K5" | "AK" | "AM" | "MA" | "RP";
+interface Ch { code: string; short: string; name: string; mhz: number; rx: number; dup: boolean; w: Pw; g: Grp; note?: string; band?: string; hw?: string }
 const DUPN = "Allmän trafik (samtalsförmedling) · hamn/manövrering";
 /* Marin VHF: [kanal, fartyg TX MHz, kust TX MHz (samma = simplex), benämning, kustradiostationer/anmärkning, max W] */
 const MARINE: [string, number, number, string, string, Pw][] = [
@@ -69,6 +69,34 @@ const MARINE: [string, number, number, string, string, Pw][] = [
   ["87", 157.375, 157.375, "Allmän trafik · hamn/manövrering (simplex)", "", 25],
   ["88", 157.425, 157.425, "Kommersiell trafik · endast mellan fartyg", "", 25],
 ];
+/* Amatörrepeatrar i Göteborgsområdet.
+   out = repeaterns utfrekvens (det radion lyssnar på), inp = repeaterns infrekvens (det radion sänder på).
+   Källor: RepeaterBook (detaljsidor per repeater) och sk6ag.org/repeaterinfo. */
+const REPEATERS: { call: string; place: string; band: string; out: number; inp: number; mode: string; tone: string; src: string }[] = [
+  { call: "SK6AG", place: "Göteborg, Guldheden", band: "6 m", out: 51.870, inp: 51.270, mode: "FM", tone: "1750 Hz / CTCSS 114,8 Hz / DTMF 6", src: "sk6ag.org" },
+  { call: "SK6BA", place: "Skene", band: "2 m VHF", out: 145.600, inp: 145.000, mode: "FM · EchoLink · IRLP", tone: "CTCSS 94,8 Hz", src: "RepeaterBook, sk6ba.se" },
+  { call: "SK6RPE", place: "Kungälv", band: "2 m VHF", out: 145.6125, inp: 145.0125, mode: "FM", tone: "CTCSS 114,8 Hz", src: "RepeaterBook" },
+  { call: "SK6RIC", place: "Alingsås", band: "2 m VHF", out: 145.625, inp: 145.025, mode: "FM", tone: "CTCSS 114,8 Hz", src: "RepeaterBook" },
+  { call: "SK6QA", place: "Stenungsund", band: "2 m VHF", out: 145.7125, inp: 145.1125, mode: "FM · DMR", tone: "CTCSS 114,8 Hz", src: "RepeaterBook" },
+  { call: "SK6RJW", place: "Kungsbacka", band: "2 m VHF", out: 145.725, inp: 145.125, mode: "FM", tone: "CTCSS 114,8 Hz", src: "RepeaterBook" },
+  { call: "SK6RKI", place: "Öckerö", band: "2 m VHF", out: 145.750, inp: 145.150, mode: "FM", tone: "CTCSS 114,8 Hz", src: "RepeaterBook" },
+  { call: "SK6LK", place: "Borås", band: "2 m VHF", out: 145.775, inp: 145.175, mode: "FM", tone: "CTCSS 114,8 Hz", src: "RepeaterBook" },
+  { call: "SK6SA", place: "Göteborg, Guldheden", band: "70 cm UHF", out: 434.5125, inp: 432.5125, mode: "D-Star", tone: "", src: "sk6ag.org" },
+  { call: "SK6QA B", place: "Stenungsund", band: "70 cm UHF", out: 434.5375, inp: 432.5375, mode: "D-Star", tone: "", src: "RepeaterBook" },
+  { call: "SM6TKT", place: "Borås", band: "70 cm UHF", out: 434.550, inp: 432.550, mode: "DMR", tone: "CC 6", src: "RepeaterBook" },
+  { call: "SK6QA/R", place: "Stenungsund", band: "70 cm UHF", out: 434.5625, inp: 432.5625, mode: "DMR", tone: "CC 6", src: "RepeaterBook" },
+  { call: "SK6LK-B", place: "Borås", band: "70 cm UHF", out: 434.5875, inp: 432.5875, mode: "D-Star", tone: "", src: "RepeaterBook" },
+  { call: "SK6RFQ", place: "Göteborg, Guldheden", band: "70 cm UHF", out: 434.600, inp: 432.600, mode: "FM · Fusion", tone: "CTCSS 114,8 Hz", src: "RepeaterBook" },
+  { call: "SK6RJW", place: "Kungsbacka", band: "70 cm UHF", out: 434.725, inp: 432.725, mode: "FM", tone: "1750 Hz / DTMF 6 / CTCSS 114,8 Hz", src: "RepeaterBook" },
+  { call: "SK6AG", place: "Göteborg, Guldheden", band: "70 cm UHF", out: 434.7875, inp: 432.7875, mode: "DMR", tone: "CC 6", src: "sk6ag.org, RepeaterBook" },
+  { call: "SK6RBS", place: "Borås", band: "70 cm UHF", out: 434.800, inp: 432.800, mode: "FM", tone: "CTCSS 114,8 Hz", src: "RepeaterBook" },
+  { call: "SK6BA", place: "Skene", band: "70 cm UHF", out: 434.950, inp: 432.950, mode: "FM · EchoLink · IRLP", tone: "CTCSS 94,8 Hz", src: "RepeaterBook, sk6ba.se" },
+];
+function rpHw(band: string): string {
+  if (band === "2 m VHF") return "UTANFÖR 68–88 MHz · 2 m kräver C54/TRX3001 C eller extern radio";
+  if (band === "70 cm UHF") return "UTANFÖR 68–88 MHz · 70 cm kräver C55 eller extern radio";
+  return "UTANFÖR 68–88 MHz · kräver extern radio";
+}
 const CHANNELS: Ch[] = (() => {
   const out: Ch[] = [];
   for (let i = 1; i <= 8; i++) out.push({ code: "0" + i, short: "KANAL " + i, name: "Kanal " + i + " – 69 MHz landmobil, 25 W e.r.p.", mhz: 69.0125 + 0.025 * (i - 1), rx: 69.0125 + 0.025 * (i - 1), dup: false, w: 25, g: "K25", note: i === 1 ? "Endast mobila sändare i Västra Götalands och Hallands län" : "" });
@@ -83,10 +111,20 @@ const CHANNELS: Ch[] = (() => {
   out.push({ code: "L1", short: "FRITID L1", name: "Fritidsbåtar L1 – mellan fartyg (Norden)", mhz: 155.5, rx: 155.5, dup: false, w: 25, g: "MA" });
   out.push({ code: "L2", short: "FRITID L2", name: "Fritidsbåtar L2 – mellan fartyg (Norden)", mhz: 155.525, rx: 155.525, dup: false, w: 25, g: "MA" });
   out.push({ code: "L3", short: "FRITID L3", name: "Fritidsbåtar L3 – mellan fartyg (FI, IS, NO)", mhz: 155.65, rx: 155.65, dup: false, w: 25, g: "MA" });
+  REPEATERS.forEach((r, i) => {
+    const inBand = r.out >= 68 && r.out <= 88;
+    out.push({
+      code: "R" + (i + 1 < 10 ? "0" : "") + (i + 1), short: r.call, g: "RP", w: 25, dup: true,
+      mhz: r.inp, rx: r.out, band: r.band,
+      name: r.call + " – " + r.place + " · " + r.band + " repeater · " + r.mode,
+      note: (r.tone ? r.tone + " · " : "") + (inBand ? "Inom 68–88 MHz" : rpHw(r.band)),
+      hw: inBand ? "Inom 68–88 MHz" : rpHw(r.band),
+    });
+  });
   return out;
 })();
 const N = CHANNELS.length;
-const GROUP_IDX: Record<Grp, number[]> = { K25: [], K5: [], AK: [], AM: [], MA: [] };
+const GROUP_IDX: Record<Grp, number[]> = { K25: [], K5: [], AK: [], AM: [], MA: [], RP: [] };
 CHANNELS.forEach((c, i) => GROUP_IDX[c.g].push(i));
 const GROUPS: { id: "alla" | Grp; label: string }[] = [
   { id: "alla", label: "Alla (" + N + ")" },
@@ -95,12 +133,14 @@ const GROUPS: { id: "alla" | Grp; label: string }[] = [
   { id: "AK", label: "Åkeririks" },
   { id: "AM", label: "Amatör 4 m" },
   { id: "MA", label: "Marin VHF" },
+  { id: "RP", label: "Repeatrar GBG" },
 ];
 const GNOTE: Record<Grp, string> = {
   K25: "69,0–69,2 MHz landmobil, 25 W e.r.p., 25 kHz kanalbredd (PTSFS 2025:1). Kanal 1 (69,0125 MHz): endast mobila sändare i Västra Götalands och Hallands län.",
   K5: "69,600–69,725 MHz mobila sändare, max 5 W e.r.p., 12,5 kHz kanalbredd, sändningscykel högst 10 % (PTSFS 2025:1).",
   AK: "Åkeririks 1–4 (85,9375 / 85,9625 / 86,6625 / 87,2875 MHz) är uppgifter från en community-lista och inte verifierade mot PTS. Kräver tillstånd.",
-  AM: "Licensierad radioamatör: 70 MHz (4 m) är inget allmänt amatörband i Sverige. 70,1375 MHz kräver särskilt tillstånd från PTS – sänd bara med giltigt tillstånd och din anropssignal.",
+  AM: "70 MHz (4 m) är inget allmänt amatörband i Sverige. 70,1375 MHz kräver särskilt tillstånd från PTS – sänd bara med giltigt tillstånd och din anropssignal.",
+  RP: "Amatörrepeatrar i och kring Göteborg/Fotskäl. RX = repeaterns utfrekvens (lyssna), TX = repeaterns infrekvens (sänd). Ingen av dem ligger inom 68–88 MHz: 2 m (144–146 MHz) kräver C54/TRX3001 C eller extern radio, 70 cm (432–438 MHz) kräver C55 eller extern radio, och 6 m ligger också utanför. Alla är därför bara simulerade på C52. Sändning kräver amatörradiocertifikat. Källor: RepeaterBook och sk6ag.org.",
   MA: "Marin VHF 156–162 MHz kräver C54/TRX3001 C-hårdvara (146–174 MHz). C52 med TRX3001 B täcker 68–88 MHz, så de här kanalerna är bara simulerade. Kanal 70, 87B, 88B (DSC/AIS) och ASM 2027/2028 ingår inte. Sändning kräver tillstånd och behörigt certifikat.",
 };
 const WHO = ["Centralen", "Lastbil 7", "Åkeri 14", "Hamnen", "Bil 22", "Lagret"];
@@ -110,7 +150,7 @@ function fmtMhz(m: number): string {
   while (t.charAt(t.length - 1) === "0" && t.length - t.indexOf(".") - 1 > 3) t = t.slice(0, -1);
   return t.replace(".", ",");
 }
-const freqTxt = (c: Ch) => (c.dup ? "TX " + fmtMhz(c.mhz) + " / RX " + fmtMhz(c.rx) + " MHz · duplex" : fmtMhz(c.mhz) + " MHz · simplex");
+const freqTxt = (c: Ch) => (c.g === "RP" ? "RX " + fmtMhz(c.rx) + " (ut) / TX " + fmtMhz(c.mhz) + " (in) MHz · skift " + fmtMhz(c.rx - c.mhz) : c.dup ? "TX " + fmtMhz(c.mhz) + " / RX " + fmtMhz(c.rx) + " MHz · duplex" : fmtMhz(c.mhz) + " MHz · simplex");
 const pad2 = (n: number) => (n < 10 ? "0" : "") + n;
 const fmtTimer = (ms: number) => { const sec = Math.floor(ms / 1000); return pad2(Math.floor(sec / 60)) + ":" + pad2(sec % 60) + "," + Math.floor((ms % 1000) / 100); };
 const fmtSec = (ms: number) => (ms / 1000).toFixed(1).replace(".", ",") + " s";
@@ -139,6 +179,7 @@ function withLog(s: S, ts: number, k: LogK, m: string, patch: Partial<S>): S {
   return { ...n, ...lg(n, ts, k, m) };
 }
 function hwWarn(s: S, ts: number, to: number): S {
+  if (CHANNELS[to].g === "RP" && CHANNELS[s.ch].g !== "RP") return { ...s, ...lg(s, ts, "sys", "Obs: repeatern ligger utanför 68–88 MHz – " + (CHANNELS[to].band || "") + " kräver annan hårdvara, kanalen är simulerad") };
   if (CHANNELS[to].g === "MA" && CHANNELS[s.ch].g !== "MA") return { ...s, ...lg(s, ts, "sys", "Obs: 156–162 MHz kräver C54/TRX3001 C-hårdvara – kanalen är simulerad") };
   return s;
 }
@@ -176,8 +217,7 @@ function init(): S {
     ptt: false, txMs: 0, callLeft: 0, callSeq: "", inc: null, tone: "5-ton", dial: "", menu: null, lvl: 0, peak: 0,
     snd: true, lat: 42, netAcc: 0, log: [], seq: 1,
   };
-  const a = withLog(base, ts, "sys", "Simulatorn startad – ingen riktig radio är ansluten", {});
-  const b = withLog(a, ts, "sys", "Operatör: licensierad radioamatör (simulerat läge)", {});
+  const b = withLog(base, ts, "sys", "Simulatorn startad – ingen riktig radio är ansluten", {});
   return withLog(b, ts, "sys", "Radion påslagen · " + chDesc(0), {});
 }
 
@@ -214,7 +254,7 @@ function reduce(s: S, a: Action): S {
       return withLog(s, a.ts, "sys", s.lock ? "Tangentlås av" : "Tangentlås på", { lock: !s.lock, menu: null });
     case "pttDown": {
       if (s.ptt) return s;
-      const am = CHANNELS[s.ch].g === "AM" ? " · kräver PTS-specialtillstånd (radioamatör)" : "";
+      const am = CHANNELS[s.ch].g === "AM" ? " · kräver PTS-specialtillstånd" : "";
       return withLog(s, a.ts, "tx", "Sändning startad · " + CHANNELS[s.ch].short + " · " + effPw(s) + " W" + (s.ctcss ? " · CTCSS" : "") + am, { ptt: true, txMs: s.callLeft > 0 ? s.txMs : 0 });
     }
     case "pttUp":
@@ -416,7 +456,7 @@ function Lcd({ s, night }: { s: S; night?: Night }) {
           <div className="lcd-r">
             <div className="nm">{c.short}</div>
             <div className="fq">{fmtMhz(c.mhz)}<small> MHz</small></div>
-            <div className="ex">{c.dup ? "DUPLEX · RX " + fmtMhz(c.rx) : "SIMPLEX"}</div>
+            <div className="ex">{c.g === "RP" ? "REPEATER · TX " + fmtMhz(c.mhz) : c.dup ? "DUPLEX · RX " + fmtMhz(c.rx) : "SIMPLEX"}</div>
           </div>
         </div>
         <div className="lcd-line">{line}</div>
@@ -503,96 +543,201 @@ function Leds({ s }: { s: S }) {
 
 /* ───────── Handjagare ───────── */
 function HandView({ x }: { x: Ctx }) {
-  const { s, pressKey } = x;
-  const tx = isTx(s);
-  return (
-    <div className="orig">
-      <div className="unit">
-        <span className="screw" style={{ top: 10, left: 10 }} /><span className="screw" style={{ top: 10, right: 10 }} />
-        <span className="screw" style={{ bottom: 10, left: 10 }} /><span className="screw" style={{ bottom: 10, right: 10 }} />
-        <div className="plate">
-          <div className="pe"><Image src={EMBLEM} alt="Radioverkets emblem, version 2" width="100%" ratio="1400/1400" /></div>
-          <div className="word"><span className="w1">Radioverket</span><span className="w2">C52 AURORA · HANDJAGARE</span></div>
-          <Leds s={s} />
-        </div>
-        <div className="main">
-          <div className="left">
-            <HKey label="PÅ/AV" tag="On" cls={"pwr" + (s.on ? " lit" : "")} onClick={() => pressKey("On")} title="Strömbrytare (nyckel On)" />
-            <Knob s={s} act={x.act} />
-          </div>
-          <div className="center">
-            <Lcd s={s} />
-            <SoftKeys x={x} rub={false} />
-            <NavKeys x={x} rub={false} />
-          </div>
-          <div className="right">
-            <PadKeys x={x} cls="" />
-            <button className={"hk ptt" + (tx ? " tx" : "")} aria-label="Sänd (PTT) – håll nedtryckt eller Mellanslag" style={{ touchAction: "none" }} {...holdProps(x)}>
-              <span className="lab">{tx ? "SÄNDER" : "SÄND"}</span>
-              <span className="sub">PTT · håll eller Mellanslag</span>
-            </button>
-          </div>
-        </div>
-        <div className="foot">Knappnamn (On, Pu, Pd, Sw, Al, M, S, T1, T2, X, 0–9, A–F) enligt NIRPL bilaga C. Funktionerna är simulatorns egna.</div>
-      </div>
-    </div>
+  const { s, act, pressKey } = x;
+  const tx = isTx(s); const rx = isRx(s);
+  const key = (label: JSX.Element | string, sub: string, cls: string, onClick: () => void, title: string, on?: boolean) => (
+    <button className={"hk2 " + cls + (on ? " on" : "")} onClick={onClick} title={title} aria-label={title}>
+      <span>{label}</span>{sub ? <small>{sub}</small> : null}
+    </button>
   );
-}
-
-/* ───────── Mobilstation ───────── */
-function Handset({ x }: { x: Ctx }) {
-  const tx = isTx(x.s);
-  const rings: JSX.Element[] = [];
-  for (let i = 0; i < 14; i++) {
-    rings.push(<ellipse key={"a" + i} cx={30} cy={7 + i * 6} rx={21} ry={6} fill="none" stroke="#050506" strokeWidth={3.4} />);
-    rings.push(<ellipse key={"b" + i} cx={30} cy={6 + i * 6} rx={21} ry={6} fill="none" stroke="#4a4d54" strokeWidth={0.9} />);
-  }
   return (
-    <div className="hs">
-      <div className="hook" />
-      <svg className="coil" viewBox="0 0 60 94" preserveAspectRatio="none" aria-hidden="true">{rings}</svg>
-      <div className={"hsbody" + (tx ? " tx" : "")}>
-        <div className="hsspk" />
-        <div className="hsbadge"><Image src={EMBLEM} alt="Radioverket" width="100%" ratio="1400/1400" /></div>
-        <button className={"hsptt" + (tx ? " tx" : "")} aria-label="Sänd (PTT) på stavmicken – håll nedtryckt eller Mellanslag" style={{ touchAction: "none" }} {...holdProps(x)}>
-          <span>{tx ? "SÄNDER" : "SÄND"}</span><small>PTT</small>
+    <div className="hj">
+      <div className="hjbody">
+        <button className={"sideptt" + (tx ? " tx" : "")} aria-label="Sänd (PTT) på vänster sida – håll nedtryckt eller Mellanslag" style={{ touchAction: "none" }} {...holdProps(x)}>
+          <span>{tx ? "SÄNDER" : "SÄND · PTT"}</span>
         </button>
-        <div className="hsmic" />
+        <div className="hjtop">
+          <div className="hjknobwrap">
+            <div className="hjknob" role="slider" tabIndex={0} aria-label="Volym – klicka höger/vänster halva, mushjul byter kanal" aria-valuemin={0} aria-valuemax={15} aria-valuenow={s.vol}
+              onClick={(e: MouseEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); act({ type: "vol", v: s.vol + (e.clientX > r.left + r.width / 2 ? 1 : -1) }); }}
+              onWheel={(e) => { act({ type: "chStep", d: e.deltaY < 0 ? 1 : -1, ts: Date.now() }); }}
+              onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowRight") act({ type: "vol", v: s.vol + 1 }); if (e.key === "ArrowDown" || e.key === "ArrowLeft") act({ type: "vol", v: s.vol - 1 }); }} />
+            <i className={"hjlled" + (tx ? " tx" : rx ? " rx" : s.on ? " idle" : "")} aria-label={tx ? "Sänder" : rx ? "Tar emot" : "Status"} />
+          </div>
+          <div className="hjtb">
+            <button className={s.on ? "on" : ""} onClick={() => pressKey("On")} title="På/av">PÅ/AV</button>
+            <button className={s.menu !== null ? "on" : ""} onClick={() => pressKey("M")} title="M – meny">M</button>
+            <button className={s.scan ? "on" : ""} onClick={() => pressKey("S")} title="S – scan">S</button>
+          </div>
+          <div className="ant" aria-hidden="true"><span className="rod" /><span className="bnc" /></div>
+        </div>
+        <div className="hjfront">
+          <div className="hjbrand">
+            <span className="bemb"><Image src={EMBLEM} alt="Radioverkets emblem" width="100%" ratio="1400/1400" /></span>
+            <span className="bword">Radioverket</span>
+          </div>
+          <MobLcd s={s} />
+          <div className="hkeys">
+            {key("↑", "A", "bl", () => pressKey("Pu"), "Upp / A – kanal upp")}
+            {key("↓", "B", "bl", () => pressKey("Pd"), "Ner / B – kanal ner")}
+            {key("←", "C", "bl", () => pressKey("Sw"), "Vänster / C – brusspärr", s.sq)}
+            {key("→", "D", "bl", () => pressKey("X"), "Höger / D – tangentlås", s.lock)}
+            {key("1", "", "tq", () => pressKey("1"), "Tangent 1")}
+            {key("2", "", "tq", () => pressKey("2"), "Tangent 2")}
+            {key("3", "", "tq", () => pressKey("3"), "Tangent 3")}
+            <button className={"hk2 bl" + (s.sq ? " on" : "")} onClick={() => pressKey("Sw")} title="Högtalare / # – brusspärr" aria-label="Högtalare"><MIcon k="spk" /><small>#</small></button>
+            {key("4", "", "tq", () => pressKey("4"), "Tangent 4")}
+            {key("5", "", "tq", () => pressKey("5"), "Tangent 5")}
+            {key("6", "", "tq", () => pressKey("6"), "Tangent 6")}
+            <button className="hk2 bl" onClick={() => pressKey(s.dial ? "Al" : "M")} title="Enter / * – skicka anrop" aria-label="Enter"><MIcon k="enter" /><small>*</small></button>
+            {key("7", "", "tq", () => pressKey("7"), "Tangent 7")}
+            {key("8", "", "tq", () => pressKey("8"), "Tangent 8")}
+            {key("9", "", "tq", () => pressKey("9"), "Tangent 9")}
+            {key("0", "", "tq", () => pressKey("0"), "Tangent 0")}
+          </div>
+          <div className="hjbot">
+            <span className="micdot" aria-hidden="true" />
+            <span className="slots" aria-hidden="true"><i /><i /><i /></span>
+          </div>
+        </div>
+      </div>
+      <div className="hjhint">Sänd: håll <b>SÄND · PTT</b> på vänster sida eller <b>Mellanslag</b> · toppen: ratten ändrar volym, mushjul byter kanal</div>
+    </div>
+  );
+}
+
+/* ───────── Mobilstation (efter foto av C52 Aurora bilradiofront) ───────── */
+function MIcon(p: { k: "scan" | "spk" | "horn" | "car" | "hand" | "power" | "enter" }) {
+  const s = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  if (p.k === "spk" || p.k === "horn") return (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" /><path d="M15 9c1.2 1 1.2 5 0 6M18 6.5c2.4 2.4 2.4 8.6 0 11" {...s} /></svg>
+  );
+  if (p.k === "scan") return (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5" {...s} /><path d="M18 3v4h-4M6 21v-4h4" {...s} /></svg>
+  );
+  if (p.k === "car") return (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15l2-6h12l2 6v4h-2v-2H6v2H4z" fill="currentColor" /><circle cx="8" cy="16.5" r="1.2" fill="#b4ee00" /><circle cx="16" cy="16.5" r="1.2" fill="#b4ee00" /></svg>
+  );
+  if (p.k === "hand") return (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="2" fill="currentColor" /><path d="M12 1v2" {...s} /><rect x="10" y="6" width="4" height="4" fill="#b4ee00" /></svg>
+  );
+  if (p.k === "power") return (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8" {...s} strokeWidth={2.6} /><path d="M7 6.5a7 7 0 1 0 10 0" {...s} strokeWidth={2.6} /></svg>
+  );
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6v6a3 3 0 0 1-3 3H6" {...s} strokeWidth={2.6} /><path d="M9 11l-4 4 4 4" {...s} strokeWidth={2.6} /></svg>
+  );
+}
+
+function MobLcd({ s }: { s: S }) {
+  const c = CHANNELS[s.ch]; const tx = isTx(s); const rx = isRx(s);
+  const shown = c.g === "RP" ? c.rx : c.mhz;
+  let info = c.short;
+  if (s.menu !== null) info = MENU[s.menu];
+  else if (s.lock) info = "LÅS";
+  else if (tx) info = "TX " + fmtTimer(s.txMs);
+  else if (rx && s.inc) info = s.inc.who.toUpperCase();
+  else if (s.dial) info = s.dial;
+  const bars: JSX.Element[] = [];
+  for (let i = 1; i <= 8; i++) bars.push(<i key={i} className={i / 8 <= s.lvl + 0.001 ? "on" : ""} style={{ height: 3 + i * 1.6 }} />);
+  return (
+    <div className={"mlcd" + (s.on ? " lit" : "")} aria-live="polite">
+      <div className="mlcd-in" style={{ opacity: s.on ? 1 : 0 }}>
+        <div className="mlcd-top">
+          <b className={effPw(s) === 25 ? "" : "dim"}>H</b>
+          <span className={"ic" + (s.scan ? " blink" : s.sq ? "" : "")}><MIcon k="scan" /></span>
+          <span className={"ic" + (rx || s.sq ? "" : " dim")}><MIcon k="spk" /></span>
+          <span className={"ic" + (s.callLeft > 0 ? "" : " dim")}><MIcon k="horn" /></span>
+          <span className="st">{tx ? "TX" : rx ? "RX" : ""}{s.ctcss ? " CTCSS" : ""}{s.lock ? " LÅS" : ""}</span>
+          <span className="bars">{bars}</span>
+        </div>
+        <div className="mlcd-mid">
+          <span className="mcode"><u>{c.code}</u></span>
+          <span className="mfreq">{fmtMhz(shown)}</span>
+          <span className="minfo">{info}</span>
+        </div>
+        <div className="mlcd-bot">
+          <span className="mb">KAN</span>
+          <span className={"mb" + (s.scan ? " on" : "")}>SCAN</span>
+          <span className="mb">HML</span>
+          <span className="sp" />
+          <span className={"ic" + (s.on ? "" : " dim")}><MIcon k="car" /></span>
+          <span className={"ic" + (s.on ? "" : " dim")}><MIcon k="hand" /></span>
+        </div>
       </div>
     </div>
   );
 }
 
-function MobilView({ x, night, setNight }: { x: Ctx; night: Night; setNight: (n: Night) => void }) {
-  const { s, pressKey } = x;
+function MobilView({ x }: { x: Ctx }) {
+  const { s, act, pressKey } = x;
+  const tx = isTx(s); const rx = isRx(s);
+  const pk = (k: string, label: string, cls: string, title: string) => (
+    <button key={k + cls} className={"mk " + cls} onClick={() => pressKey(k)} title={title} aria-label={title}>{label}</button>
+  );
+  const deg = -135 + (s.vol / 15) * 270;
   return (
-    <div className={"mob " + night + (s.on ? "" : " offp")}>
-      <div className="dash">
-        <div className="yoke">
-          <div className="mwrap">
-            <span className="arm l"><i /></span><span className="arm r"><i /></span><span className="base" />
-            <div className="mhouse">
-              <div className="plate a-plate">
-                <div className="pe"><Image src={EMBLEM} alt="Radioverkets emblem, version 2" width="100%" ratio="1400/1400" /></div>
-                <div className="word"><span className="w1">Radioverket</span><span className="w2">C52 AURORA · MOBILSTATION</span></div>
-                <Leds s={s} />
-                <button className="nbtn" onClick={() => setNight(night === "ng" ? "no" : "ng")} aria-label="Byt belysningsfärg">{night === "ng" ? "NATT: GRÖN" : "NATT: ORANGE"}</button>
-              </div>
-              <div className="mleft">
-                <div className="grille a-grille" aria-label="Högtalare"><span>HÖGTALARE</span></div>
-                <PadKeys x={x} cls="a-pad" />
-              </div>
-              <div className="a-lcd"><Lcd s={s} night={night} /></div>
-              <SoftKeys x={x} rub={true} />
-              <NavKeys x={x} rub={true} />
-              <div className="a-ctrl">
-                <HKey label="PÅ/AV" tag="On" cls={"pwr rub" + (s.on ? " lit" : "")} onClick={() => pressKey("On")} title="Strömbrytare (nyckel On)" />
-                <Knob s={s} act={x.act} />
-              </div>
+    <div className={"mob2" + (s.on ? "" : " offp")}>
+      <div className="rig">
+        <div className="fins" aria-hidden="true" />
+        <div className="face">
+          <div className="side">
+            <div className="clip" aria-hidden="true"><i /><i /></div>
+            <div className="jack" aria-hidden="true"><i /></div>
+          </div>
+          <div className="disp">
+            <div className="brand">
+              <span className="bemb"><Image src={EMBLEM} alt="Radioverkets emblem" width="100%" ratio="1400/1400" /></span>
+              <span className="bword">Radioverket</span>
+              <span className="bmodel">C52 AURORA</span>
+            </div>
+            <MobLcd s={s} />
+            <div className="abcd">
+              <button className="ov" onClick={() => pressKey("T1")} title="A – uteffekt">A</button>
+              <button className={"ov" + (s.ctcss ? " on" : "")} onClick={() => pressKey("T2")} title="B – CTCSS 88,5 Hz">B</button>
+              <button className={"ov" + (s.sq ? " on" : "")} onClick={() => pressKey("Sw")} title="C – brusspärr">C</button>
+              <button className={"ov" + (s.lock ? " on" : "")} onClick={() => pressKey("X")} title="D – tangentlås">D</button>
             </div>
           </div>
-          <Handset x={x} />
+          <div className="keys">
+            {pk("1", "1", "tq", "Tangent 1")}{pk("2", "2", "tq", "Tangent 2")}{pk("3", "3", "tq", "Tangent 3")}
+            <button className={"mk bl" + (s.menu !== null ? " on" : "")} onClick={() => pressKey("M")} title="M – meny">M</button>
+            {pk("4", "4", "tq", "Tangent 4")}{pk("5", "5", "tq", "Tangent 5")}{pk("6", "6", "tq", "Tangent 6")}
+            <button className={"mk bl" + (s.scan ? " on" : "")} onClick={() => pressKey("S")} title="S – scan">S</button>
+            {pk("7", "7", "tq", "Tangent 7")}{pk("8", "8", "tq", "Tangent 8")}{pk("9", "9", "tq", "Tangent 9")}
+            <button className={"mk bl" + (s.sq ? " on" : "")} onClick={() => pressKey("Sw")} title="Högtalare – brusspärr öppen/stängd" aria-label="Högtalare – brusspärr"><MIcon k="spk" /></button>
+            {pk("E", "*", "bl", "Tangent *")}{pk("0", "0", "tq", "Tangent 0")}{pk("F", "#", "bl", "Tangent #")}
+            <button className="mk bl" onClick={() => pressKey(s.dial ? "Al" : "M")} title="Enter – skicka anrop (eller öppna menyn)" aria-label="Enter"><MIcon k="enter" /></button>
+          </div>
+          <div className="rstrip">
+            <button className={"pwrb" + (s.on ? " on" : "")} onClick={() => pressKey("On")} title="På/av" aria-label="På/av"><MIcon k="power" /></button>
+            <div className={"sled" + (tx ? " tx" : rx ? " rx" : s.on ? " idle" : "")} aria-label={tx ? "Sänder" : rx ? "Tar emot" : "Status"} />
+            <div className="vknob" role="slider" tabIndex={0} aria-label="Volym eller kanal" aria-valuemin={0} aria-valuemax={15} aria-valuenow={s.vol}
+              onClick={(e: MouseEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); act({ type: "vol", v: s.vol + (e.clientX > r.left + r.width / 2 ? 1 : -1) }); }}
+              onWheel={(e) => { act({ type: "chStep", d: e.deltaY < 0 ? 1 : -1, ts: Date.now() }); }}
+              onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowRight") act({ type: "vol", v: s.vol + 1 }); if (e.key === "ArrowDown" || e.key === "ArrowLeft") act({ type: "vol", v: s.vol - 1 }); }}>
+              <span className="vptr" style={{ transform: "rotate(" + deg + "deg)" }} />
+            </div>
+            <span className="vlab">VOL {s.vol}</span>
+            <button className="warnb" onClick={() => pressKey("Al")} title="Larm/anrop – skicka inknappat 5-ton/DTMF-anrop" aria-label="Larm eller anrop"><span>△</span></button>
+          </div>
         </div>
+      </div>
+      <div className="fmrow">
+        <div className="fmwrap">
+          <svg className="fmcord" viewBox="0 0 120 70" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M14 0 C 14 40, 40 30, 62 46 S 96 66, 104 40" fill="none" stroke="#070707" strokeWidth="7" strokeLinecap="round" />
+            <path d="M14 0 C 14 40, 40 30, 62 46 S 96 66, 104 40" fill="none" stroke="#3a3c40" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+          <div className={"fist" + (tx ? " tx" : "")}>
+            <div className="fistspk" aria-hidden="true" />
+            <button className={"fistptt" + (tx ? " tx" : "")} aria-label="Sänd (PTT) på handmikrofonen – håll nedtryckt eller Mellanslag" style={{ touchAction: "none" }} {...holdProps(x)}>
+              <span>{tx ? "SÄNDER" : "SÄND"}</span><small>PTT</small>
+            </button>
+            <div className="fistmic" aria-hidden="true" />
+          </div>
+        </div>
+        <div className="mhint">Handmikrofonen är kopplad till mikrofonuttaget till vänster · håll <b>SÄND</b> eller <b>Mellanslag</b> · ratten: klicka för volym, mushjul för kanal · △ skickar inknappat anrop</div>
       </div>
     </div>
   );
@@ -642,7 +787,7 @@ function RvView({ x, q, setQ, grp, setGrp, pttMode, setPttMode, tonePanel, setTo
           <div className="hcode">{c.code}</div>
           <div style={{ minWidth: 0 }}>
             <div className="hname">{c.name}</div>
-            <div className="hfreq">{fmtMhz(c.mhz)} <small>MHz{c.dup ? " · RX " + fmtMhz(c.rx) + " · duplex" : " · simplex"}</small></div>
+            <div className="hfreq">{c.g === "RP" ? fmtMhz(c.rx) : fmtMhz(c.mhz)} <small>MHz{c.g === "RP" ? " · RX ut · TX in " + fmtMhz(c.mhz) : c.dup ? " · RX " + fmtMhz(c.rx) + " · duplex" : " · simplex"}</small></div>
           </div>
         </div>
         <div className="hr">
@@ -656,6 +801,7 @@ function RvView({ x, q, setQ, grp, setGrp, pttMode, setPttMode, tonePanel, setTo
             <span className={"chip" + (s.on ? " on" : "")}>{w} W</span>
             {s.lock ? <span className="chip warn">TANGENTLÅS</span> : null}
             {c.g === "MA" ? <span className="chip warn">KRÄVER C54-HÅRDVARA</span> : null}
+            {c.g === "RP" ? <span className="chip warn">UTANFÖR 68–88 MHz</span> : null}
             {c.g === "AM" ? <span className="chip warn">PTS-TILLSTÅND</span> : null}
           </div>
         </div>
@@ -1035,6 +1181,123 @@ const CSS = [
   "}",
   "@media (max-width:700px) and (max-height:640px){.hcode{font-size:38px}.hero{padding:6px 8px}.bigptt{min-height:48px}.tools{padding:4px 10px}.toggle{height:34px}}",
   "@media (min-width:701px){.dhide{display:none}.dm{display:none}}",
+  "/* Mobilstation enligt foto */",
+  ".mob2{padding:18px 18px 26px;display:flex;flex-direction:column;align-items:center;gap:10px}",
+  ".rig{width:100%;max-width:1180px}",
+  ".fins{height:34px;margin:0 26px -2px;border-radius:10px 10px 0 0;background:repeating-linear-gradient(90deg,#0b0c0d 0 9px,#2a2c2f 9px 13px,#161719 13px 20px);box-shadow:inset 0 -6px 10px rgba(0,0,0,.7),0 -1px 0 #3a3c40}",
+  ".face{position:relative;display:grid;grid-template-columns:8.5% minmax(0,1fr) 30% 9%;gap:1.1%;aspect-ratio:3.15/1;padding:1.2% 1.2% 1.4%;border-radius:14px;background:linear-gradient(180deg,#3b3d40 0%,#2c2e31 45%,#232528 100%);border:1px solid #0c0d0e;box-shadow:inset 0 2px 0 #55585c,inset 0 -5px 10px rgba(0,0,0,.55),0 22px 44px rgba(0,0,0,.6);container-type:inline-size}",
+  ".side{position:relative;border-radius:8px;background:linear-gradient(180deg,#26282b,#1d1f21);box-shadow:inset 0 2px 6px rgba(0,0,0,.6),inset 0 0 0 1px #151618}",
+  ".clip{position:absolute;left:22%;right:22%;top:40%;height:16%;border-radius:6px;background:#141517;box-shadow:inset 0 3px 6px #000,0 1px 0 #44474b;display:flex;justify-content:space-around;align-items:center}",
+  ".clip i{width:18%;height:46%;border-radius:2px;background:#3a3d41}",
+  ".jack{position:absolute;left:10%;bottom:16%;width:34%;aspect-ratio:1;border-radius:5px;background:linear-gradient(180deg,#d5d7d9,#a9adb1);box-shadow:inset 0 0 0 2px #8d9196,0 1px 2px #000;display:flex;align-items:center;justify-content:center}",
+  ".jack i{width:52%;height:42%;border-radius:2px;background:#1a1b1d}",
+  ".cord{position:absolute;left:20%;bottom:-9%;width:9%;height:12%;background:linear-gradient(90deg,#050505,#2b2c2e,#050505);border-radius:0 0 4px 4px}",
+  ".micptt{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);width:74%;height:11%;min-height:22px;border:0;border-radius:999px;background:linear-gradient(180deg,#f0842f,#b44d0a);color:#fff;font-weight:800;font-size:clamp(8px,1.05cqw,13px);letter-spacing:.08em;box-shadow:0 3px 0 #5a2504;touch-action:none;user-select:none;-webkit-user-select:none}",
+  ".micptt.tx,.micptt:active{background:linear-gradient(180deg,#ff5a4d,#c4170c);box-shadow:0 0 16px rgba(255,64,54,.8)}",
+  ".disp{display:flex;flex-direction:column;min-width:0;min-height:0;border-radius:8px;padding:1.4% 1.6% 1.6%;background:linear-gradient(180deg,#1b1c1e,#141517);box-shadow:inset 0 3px 8px rgba(0,0,0,.75),inset 0 0 0 1px #0b0c0d,0 1px 0 #4a4d51}",
+  ".brand{display:flex;align-items:center;gap:.6cqw;height:13%;color:#f2f2f2}",
+  ".bemb{width:2.4cqw;flex:0 0 auto;filter:grayscale(1) brightness(2.2)}",
+  ".bword{font-weight:700;font-style:italic;font-size:1.7cqw;letter-spacing:.01em;color:#f4f4f4}",
+  ".bmodel{margin-left:auto;font-size:1cqw;font-weight:700;letter-spacing:.18em;color:#b9bdc2}",
+  ".mlcd{position:relative;flex:1;min-height:0;border-radius:4px;background:#0c1206;border:2px solid #070807;box-shadow:inset 0 2px 8px #000;color:#142000;font-family:'Barlow Condensed','Barlow',sans-serif;overflow:hidden}",
+  ".mlcd.lit{background:linear-gradient(180deg,#bef400,#a8e800);box-shadow:inset 0 0 0 1px #6f9a00,inset 0 0 26px rgba(70,110,0,.35),0 0 22px rgba(184,240,0,.35)}",
+  ".mlcd.lit:after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(20,32,0,.10) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(20,32,0,.10) 0 1px,transparent 1px 3px)}",
+  ".mlcd-in{position:absolute;inset:3% 2.5%;display:flex;flex-direction:column;justify-content:space-between}",
+  ".mlcd-top{display:flex;align-items:center;gap:1.4cqw;font-size:1.7cqw;font-weight:700;line-height:1}",
+  ".mlcd-top b{font-size:1.9cqw}",
+  ".mlcd .ic{display:inline-flex;width:1.9cqw;height:1.9cqw}.mlcd .ic svg{width:100%;height:100%}",
+  ".mlcd .dim{opacity:.22}",
+  ".mlcd .blink{animation:rvb .7s steps(2,start) infinite}",
+  ".mlcd .st{font-size:1.25cqw;letter-spacing:.08em}",
+  ".mlcd .bars{margin-left:auto;display:flex;align-items:flex-end;gap:2px;height:1.9cqw}",
+  ".mlcd .bars i{width:.45cqw;background:rgba(20,32,0,.16);display:block}.mlcd .bars i.on{background:#142000}",
+  ".mlcd-mid{display:flex;align-items:baseline;gap:2.2cqw;line-height:1}",
+  ".mcode{font-size:5.6cqw;font-weight:700}.mcode u{text-decoration-thickness:.35cqw;text-underline-offset:.35cqw}",
+  ".mfreq{font-size:5.2cqw;font-weight:700;letter-spacing:.02em}",
+  ".minfo{margin-left:auto;font-size:1.6cqw;font-weight:700;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30%}",
+  ".mlcd-bot{display:flex;align-items:center;gap:2.4cqw;font-size:1.7cqw;font-weight:700;letter-spacing:.06em}",
+  ".mlcd-bot .sp{flex:1}.mb{border-top:2px solid transparent}.mb.on{border-top-color:#142000}",
+  ".abcd{display:grid;grid-template-columns:repeat(4,1fr);gap:4%;height:17%;margin-top:2%}",
+  ".ov{border:0;border-radius:999px;background:linear-gradient(180deg,#4d6bd0,#3c58b8 55%,#31499c);color:#fff;font-weight:700;font-size:1.9cqw;box-shadow:0 .35cqw 0 #1f2f6b,inset 0 1px 0 rgba(255,255,255,.35)}",
+  ".ov:active{transform:translateY(2px);box-shadow:0 0 0 #1f2f6b}.ov.on{box-shadow:0 .35cqw 0 #1f2f6b,0 0 0 2px #b4ee00,inset 0 1px 0 rgba(255,255,255,.35)}",
+  ".keys{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:6% 7%;min-height:0;padding:0 1%}",
+  ".mk{border:0;border-radius:22%;color:#fff;font-weight:700;font-size:2.3cqw;display:flex;align-items:center;justify-content:center;box-shadow:0 .4cqw 0 rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.3);min-width:0;min-height:0;padding:0}",
+  ".mk svg{width:52%;height:52%}",
+  ".mk.tq{background:linear-gradient(180deg,#45c8b7,#34b8a8 60%,#2a9a8c)}",
+  ".mk.bl{background:linear-gradient(180deg,#4d6bd0,#3c58b8 55%,#31499c)}",
+  ".mk:active{transform:translateY(2px);box-shadow:inset 0 2px 4px rgba(0,0,0,.4)}",
+  ".mk.on{box-shadow:0 .4cqw 0 rgba(0,0,0,.45),0 0 0 2px #b4ee00,inset 0 1px 0 rgba(255,255,255,.3)}",
+  ".rstrip{display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-height:0;padding:1% 0}",
+  ".pwrb{width:62%;aspect-ratio:1;border-radius:50%;border:0;background:radial-gradient(circle at 40% 32%,#5573d6,#3c58b8 60%,#2c418f);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 .35cqw 0 #1c2a60,inset 0 1px 0 rgba(255,255,255,.35)}",
+  ".pwrb svg{width:56%;height:56%}.pwrb.on{box-shadow:0 .35cqw 0 #1c2a60,0 0 10px rgba(90,130,255,.7)}",
+  ".sled{width:58%;height:3.2%;min-height:5px;border-radius:2px;background:#0c0d0e;box-shadow:inset 0 1px 3px #000}",
+  ".sled.rx{background:#3be58a;box-shadow:0 0 10px #3be58a}.sled.tx{background:#ff4036;box-shadow:0 0 12px #ff4036}.sled.idle{background:#1f5a38}",
+  ".vknob{position:relative;width:78%;aspect-ratio:1;border-radius:50%;cursor:pointer;background:repeating-conic-gradient(#0a0a0b 0 6deg,#3a3c40 6deg 9deg,#151618 9deg 14deg);box-shadow:0 .5cqw 0 #050505,0 .7cqw 8px rgba(0,0,0,.7),inset 0 0 0 .35cqw #232427}",
+  ".vknob:after{content:'';position:absolute;inset:16%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#34363a,#141517)}",
+  ".vptr{position:absolute;left:50%;top:18%;width:7%;height:22%;margin-left:-3.5%;border-radius:2px;background:#c9ccd0;transform-origin:50% 145%;z-index:1}",
+  ".vlab{font-size:.95cqw;font-weight:700;letter-spacing:.08em;color:#c3c8cf}",
+  ".warnb{width:58%;aspect-ratio:1;border-radius:50%;border:0;background:radial-gradient(circle at 40% 32%,#2c2e31,#111214 70%);display:flex;align-items:center;justify-content:center;box-shadow:0 .35cqw 0 #050505,inset 0 1px 0 rgba(255,255,255,.15)}",
+  ".warnb span{color:#e3261c;font-size:2.2cqw;line-height:1;text-shadow:0 0 6px rgba(227,38,28,.6)}",
+  ".warnb:active{transform:translateY(2px)}",
+  ".mhint{font-size:12px;color:#aeb4bc;text-align:center}",
+  "@media (max-width:900px){.face{aspect-ratio:2.4/1}.fins{height:22px}}",
+  "@media (max-width:700px){.mob2{flex:1;min-height:0;padding:6px;justify-content:center;gap:4px}.rig{max-width:none}.fins{height:14px;margin:0 10px -2px}.face{aspect-ratio:auto;flex:1;border-radius:10px;grid-template-columns:11% minmax(0,1fr) 34% 12%}.mob2 .rig{flex:1;min-height:0;display:flex;flex-direction:column}.mhint{display:none}.micptt{font-size:9px}.bmodel{display:none}.vlab{display:none}.minfo{display:none}.mlcd-top{font-size:11px}.mlcd .ic{width:12px;height:12px}.mcode{font-size:34px}.mfreq{font-size:30px}.bword{font-size:13px}.bemb{width:16px}.ov{font-size:14px}.mk{font-size:17px}.mlcd-bot{font-size:11px}.warnb span{font-size:16px}}",
+  "/* Handjagare enligt foto, upprätt */",
+  ".hj{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 18px 18px;gap:8px}",
+  ".hjbody{position:relative;height:min(760px, calc(100vh - 210px));aspect-ratio:0.52/1;display:flex;flex-direction:column;border-radius:34px 34px 42px 42px;background:linear-gradient(90deg,#141517 0%,#2b2d30 8%,#232528 50%,#2b2d30 92%,#121315 100%);border:1px solid #070808;box-shadow:inset 0 2px 0 #4a4d51,0 24px 46px rgba(0,0,0,.65);padding:0 7% 4%}",
+  ".hjtop{position:relative;height:11%;display:flex;align-items:flex-end;justify-content:space-between;padding:0 2% 2%}",
+  ".hjknobwrap{display:flex;align-items:center;gap:6px;height:70%}",
+  ".hjknob{position:relative;height:100%;aspect-ratio:1;border-radius:50% 50% 8px 8px;cursor:pointer;background:repeating-conic-gradient(#09090a 0 7deg,#3c3e42 7deg 10deg,#161719 10deg 15deg);box-shadow:0 3px 0 #050505,inset 0 0 0 3px #222427}",
+  ".hjlled{width:8px;height:8px;border-radius:50%;background:#0c0d0e;box-shadow:inset 0 1px 2px #000}",
+  ".hjlled.rx{background:#3be58a;box-shadow:0 0 8px #3be58a}.hjlled.tx{background:#ff4036;box-shadow:0 0 9px #ff4036}.hjlled.idle{background:#1f5a38}",
+  ".hjtb{display:flex;gap:6px;align-items:flex-end;height:58%}",
+  ".hjtb button{height:100%;min-width:44px;border:0;border-radius:8px 8px 4px 4px;background:linear-gradient(180deg,#4d6bd0,#3c58b8 60%,#31499c);color:#fff;font-weight:700;font-size:13px;letter-spacing:.04em;box-shadow:0 3px 0 #1f2f6b,inset 0 1px 0 rgba(255,255,255,.3);padding:0 8px}",
+  ".hjtb button.on{box-shadow:0 3px 0 #1f2f6b,0 0 0 2px #b4ee00}",
+  ".hjtb button:active{transform:translateY(2px)}",
+  ".ant{position:relative;width:16%;height:100%;display:flex;justify-content:center;align-items:flex-end}",
+  ".ant .rod{position:absolute;bottom:38%;width:22%;height:150%;border-radius:6px 6px 0 0;background:linear-gradient(90deg,#0a0a0b,#34363a 45%,#0c0c0d)}",
+  ".ant .bnc{position:relative;width:62%;height:42%;border-radius:3px;background:linear-gradient(90deg,#6d7177,#e3e5e7 40%,#8b8f95 70%,#5c6066);box-shadow:0 1px 2px #000}",
+  ".hjfront{flex:1;min-height:0;display:flex;flex-direction:column;border-radius:18px;background:linear-gradient(180deg,#1c1d20,#17181a);box-shadow:inset 0 3px 8px rgba(0,0,0,.7),inset 0 0 0 1px #0d0e0f;padding:3% 5% 3%}",
+  ".hjbrand{display:flex;align-items:center;gap:6px;height:6%;color:#fff}",
+  ".hjbrand .bemb{width:22px;filter:grayscale(1) brightness(2.4)}",
+  ".hjbrand .bword{font-weight:700;font-style:italic;font-size:20px;color:#f4f4f4}",
+  ".hj .mlcd{flex:0 0 24%;margin-top:2%}",
+  ".hj .mlcd-top{font-size:13px;gap:10px}.hj .mlcd .ic{width:15px;height:15px}.hj .mlcd-top b{font-size:15px}.hj .mlcd .st{font-size:10px}",
+  ".hj .mcode{font-size:46px}.hj .mfreq{font-size:40px}.hj .minfo{font-size:12px;max-width:34%}",
+  ".hj .mlcd-bot{font-size:13px;gap:16px}.hj .mlcd .bars{height:14px}.hj .mlcd .bars i{width:4px}",
+  ".hkeys{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:7% 8%;margin-top:6%;padding:4% 3%;border-radius:14px;background:#1a1b1e;box-shadow:inset 0 3px 8px rgba(0,0,0,.75)}",
+  ".hk2{border:0;border-radius:24%;color:#fff;font-weight:700;font-size:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;box-shadow:0 4px 0 rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.28);min-width:0;min-height:0;padding:0}",
+  ".hk2 small{font-size:11px;font-weight:700;opacity:.9;margin-top:2px}",
+  ".hk2 svg{width:46%;height:46%}",
+  ".hk2.tq{background:linear-gradient(180deg,#45c8b7,#34b8a8 60%,#2a9a8c)}",
+  ".hk2.bl{background:linear-gradient(180deg,#4d6bd0,#3c58b8 55%,#31499c)}",
+  ".hk2:active{transform:translateY(3px);box-shadow:inset 0 2px 4px rgba(0,0,0,.45)}",
+  ".hk2.on{box-shadow:0 4px 0 rgba(0,0,0,.5),0 0 0 2px #b4ee00}",
+  ".hjbot{height:9%;display:flex;align-items:center;justify-content:center;gap:14px;position:relative}",
+  ".micdot{position:absolute;left:8%;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,#000 1.3px,transparent 1.8px) 0 0/5px 5px,#0d0e0f;box-shadow:inset 0 1px 3px #000}",
+  ".slots{display:flex;flex-direction:column;gap:5px;width:46%}",
+  ".slots i{display:block;height:5px;border-radius:3px;background:#0a0b0c;box-shadow:inset 0 1px 2px #000,0 1px 0 #3a3d41}",
+  ".sideptt{position:absolute;left:-14px;top:30%;width:16px;height:22%;border:0;border-radius:8px 0 0 8px;background:linear-gradient(90deg,#3a3c40,#1c1d20);box-shadow:-2px 0 0 #070808,inset 1px 0 0 #55585c;color:#fff;padding:0;touch-action:none}",
+  ".sideptt span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;font-weight:800;letter-spacing:.12em}",
+  ".sideptt.tx,.sideptt:active{background:linear-gradient(90deg,#ff5a4d,#c4170c);box-shadow:-2px 0 10px rgba(255,64,54,.8)}",
+  ".hjhint{font-size:12px;color:#aeb4bc;text-align:center}",
+  "@media (max-width:700px){.hj{padding:6px;gap:0}.hjbody{height:100%;max-height:100%;aspect-ratio:0.56/1}.hjhint{display:none}.hjbrand .bword{font-size:16px}.hjbrand .bemb{width:18px}.hk2{font-size:18px}.hj .mcode{font-size:36px}.hj .mfreq{font-size:30px}.hjtb button{min-width:34px;font-size:11px;padding:0 5px}}",
+  ".fmrow{width:100%;max-width:1180px;display:flex;align-items:center;gap:18px;margin-top:2px}",
+  ".fmwrap{position:relative;display:flex;align-items:flex-start;gap:0;flex:0 0 auto;padding-left:0}",
+  ".fmcord{width:110px;height:64px;margin-top:-6px;margin-right:-8px}",
+  ".fist{width:118px;border-radius:26px 26px 34px 34px;background:linear-gradient(90deg,#151618,#34373c 46%,#141517);border:2px solid #050506;box-shadow:inset 0 2px 0 #50535a,0 12px 22px rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 10px 14px}",
+  ".fist.tx{box-shadow:inset 0 2px 0 #50535a,0 0 26px rgba(255,64,54,.55),0 12px 22px rgba(0,0,0,.6)}",
+  ".fistspk{width:66px;height:30px;border-radius:8px;background:radial-gradient(circle,#000 1.5px,transparent 2px) 0 0/7px 7px,#0f1012}",
+  ".fistptt{width:84px;height:74px;border:0;border-radius:16px;background:linear-gradient(180deg,#f0842f,#b44d0a);color:#fff;font-weight:800;letter-spacing:.1em;font-size:18px;box-shadow:0 5px 0 #5a2504,inset 0 1px 0 rgba(255,255,255,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;user-select:none;-webkit-user-select:none;touch-action:none}",
+  ".fistptt small{font-size:10px;letter-spacing:.2em;opacity:.9}",
+  ".fistptt.tx,.fistptt:active{background:linear-gradient(180deg,#ff5a4d,#c4170c);transform:translateY(4px);box-shadow:0 0 22px rgba(255,64,54,.7)}",
+  ".fistmic{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle,#000 1.3px,transparent 1.8px) 0 0/6px 6px,#0f1012;box-shadow:inset 0 2px 5px #000}",
+  ".fmrow .mhint{text-align:left;flex:1}",
+  ".sideptt{left:-30px;width:32px;border-radius:12px 0 0 12px;background:linear-gradient(90deg,#4a4d53,#232528);box-shadow:-3px 0 0 #070808,inset 1px 0 0 #6a6e74,0 4px 10px rgba(0,0,0,.5)}",
+  ".sideptt span{font-size:10px}",
+  ".hjbody{margin-left:30px}",
+  "@media (max-width:700px){.fmrow{flex:0 0 auto;gap:8px;margin-top:0}.fmcord{width:46px;height:40px}.fist{width:auto;flex-direction:row;border-radius:18px;padding:6px 10px;gap:8px}.fistspk,.fistmic{display:none}.fistptt{width:120px;height:44px;font-size:16px;box-shadow:0 3px 0 #5a2504}.fmrow .mhint{display:none}.mob2{justify-content:flex-start}.sideptt{left:-18px;width:20px}.hjbody{margin-left:18px}}",
+  "@media (max-width:700px){.mob2 .rig{flex:none;width:100%}.face{aspect-ratio:3.15/1;flex:none;height:auto}.mob2{justify-content:center;gap:10px}.fmrow{justify-content:center}.mlcd-bot{gap:1.6cqw}.minfo{display:none}}",
 ].join("\n");
 
 /* ───────── App ───────── */
@@ -1048,7 +1311,6 @@ export default function App() {
   const theme = useGrokTheme();
   const [s, dispatch] = useReducer(reduce, undefined, init);
   const [view, setView] = useState<View>("mobil");
-  const [night, setNight] = useState<Night>("ng");
   const [q, setQ] = useState("");
   const [grp, setGrp] = useState<"alla" | Grp>("alla");
   const [pttMode, setPttMode] = useState<"hold" | "toggle">("hold");
@@ -1179,7 +1441,6 @@ export default function App() {
       <div className="tools">
         <button className="tbtn" disabled={!s.on} onClick={simulate}><span className="lo">Simulera inkommande anrop (RX)</span><span className="sm-only">Simulera RX</span></button>
         <button className="tbtn q" onClick={() => { ensureEng(); act({ type: "mute" }); }}>{s.snd ? "Ljud: På" : "Ljud: Av"}</button>
-        <span className="opchip" title="Operatör i simulatorn">Licensierad radioamatör</span>
         <span className="hint">Håll <b>Mellanslag</b> för att sända · samma radio i alla tre vyer</span>
       </div>
       {view === "rv" ? (
@@ -1187,7 +1448,7 @@ export default function App() {
       ) : view === "hand" ? (
         <HandView x={ctx} />
       ) : (
-        <MobilView x={ctx} night={night} setNight={setNight} />
+        <MobilView x={ctx} />
       )}
       <div className="foot2">Simulatorläge – ingen riktig radio är ansluten. 69 MHz enligt PTSFS 2025:1, marina kanaler enligt svensk kanaltabell. Sänd aldrig utan giltigt tillstånd.</div>
     </div>
