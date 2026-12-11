@@ -53,6 +53,16 @@ Allt ljud syntetiseras i webbläsaren (Web Audio API), på som standard, med kna
 * Under sändning (PTT/Mellanslag) skickar siffror, ↑A ↓B ←C →D, * och # live-DTMF i stället för att skrivas in.
 * ←C = brusspärr, →D = tangentlås (Mobilstation: ovalerna A–D = uteffekt, CTCSS, brusspärr, lås). Tangentlås och avstängd radio spärrar även PTT (felpip).
 
+## Easter egg
+
+Tryck på **\*** exakt **16 gånger i följd** och sedan på **Enter (↵)**. Då visas "EASTER EGG ♪" på displayen och ljudfilen spelas upp (om ljudet är på).
+
+* **Mobilstation:** \* är en egen tangent och ↵ är en egen tangent. Tryck \* 16 gånger, sedan ↵.
+* **Handjagare:** ↵ och \* sitter på samma tangent (↵\*). **Kort tryck = \***, **håll ned minst 0,6 s = Enter**. Tryck alltså kort 16 gånger på ↵\*, och håll sedan ned samma tangent i minst 0,6 s. (Med tangentbordet: fokusera tangenten, Enter/Mellanslag = \*, Shift+Enter = Enter.)
+* Räknaren nollställs av varje annan knapp (siffra, #, A–D, M, S, kanalbyte, PTT, PÅ/AV m.m.). 15 eller 17+ stjärnor följt av Enter triggar inte. Displayen visar "\*n" medan du trycker.
+* **Ljudfil:** assets/easter-egg.mp3 i repot (bredvid index.html). Byt fil genom att ersätta den eller ändra konstanten EASTER_EGG_AUDIO_URL överst i src/app.tsx och kör npm run build. Funktionen playEasterEggAudio() spelar upp filen. Saknas filen spelas ett kort placeholder-ljud och en loggrad säger att filen saknas.
+* Ljudfilen är bearbetad med ett komradiofilter (300–3000 Hz, mellanregisterlyft, kompression, svagt bakgrundsbrus, squelch-knäpp i början och brussvans i slutet).
+
 ## Köra
 
 ```bash

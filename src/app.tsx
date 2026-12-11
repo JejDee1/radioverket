@@ -1,6 +1,37 @@
 import { useState, useEffect, useRef, useReducer, useCallback, Image, useGrokTheme } from "./grok-canvas";
 import type { CSSProperties, ChangeEvent, MouseEvent, SyntheticEvent } from "./grok-canvas";
 
+/* ───────── Easter egg: ljudfils-hook ─────────
+   Trigger: exakt 16 st "*" i rad följt direkt av Enter (↵) i Mobilstation eller Handjagare.
+   Ljudfilen ligger i repot som assets/easter-egg.mp3 (bredvid index.html). Byt fil genom att ersätta den
+   eller ändra EASTER_EGG_AUDIO_URL nedan. Saknas filen spelas ett kort placeholder-ljud och en statusrad visas.
+   EASTER_EGG_AUDIO_DATA används bara i Canvas-versionen (inbäddad MP3), annars är den tom. */
+const EASTER_EGG_AUDIO_URL = "./assets/easter-egg.mp3";
+const EASTER_EGG_AUDIO_DATA = "";
+const EASTER_EGG_STARS = 16;
+type EggResult = "file" | "fallback" | "muted";
+let eggAudioEl: HTMLAudioElement | null = null;
+function easterEggFallbackSound() {
+  ensureEng();
+  beep([660], 120, 0.06, "square", 0); beep([880], 120, 0.06, "square", 0.14); beep([1320], 220, 0.06, "square", 0.28);
+}
+function playEasterEggAudio(enabled: boolean, done: (r: EggResult) => void) {
+  if (!enabled) { done("muted"); return; }
+  const url = EASTER_EGG_AUDIO_DATA !== "" ? EASTER_EGG_AUDIO_DATA : EASTER_EGG_AUDIO_URL;
+  let settled = false;
+  const fallback = () => { if (settled) return; settled = true; easterEggFallbackSound(); done("fallback"); };
+  try {
+    if (eggAudioEl) { try { eggAudioEl.pause(); } catch (e) { /* ignorera */ } }
+    const a = new Audio(url);
+    eggAudioEl = a;
+    a.preload = "auto";
+    a.addEventListener("error", fallback);
+    const pr = a.play();
+    if (pr && typeof pr.then === "function") pr.then(() => { if (!settled) { settled = true; done("file"); } }, fallback);
+    else { settled = true; done("file"); }
+  } catch (err) { fallback(); }
+}
+
 /* ───────── Identitet ───────── */
 const EMBLEM = "asset:rv-v2-emblem.png";
 const LOGO = "asset:rv-v2-horiz-dark.png";
@@ -167,6 +198,7 @@ interface S {
   pw: Pw; ctcss: boolean; lock: boolean; ptt: boolean; txMs: number; callLeft: number; callSeq: string;
   inc: Inc | null; tone: ToneMode; dial: string; menu: number | null; lvl: number; peak: number;
   snd: boolean; lat: number; netAcc: number; log: LogE[]; seq: number;
+  star: number; egg: number; eggMsg: string;
 }
 const isTx = (s: S) => s.on && (s.ptt || s.callLeft > 0);
 const isRx = (s: S) => s.on && !isTx(s) && s.inc !== null && s.inc.ch === s.ch;
@@ -221,7 +253,7 @@ type Action =
   | { type: "tone"; m: ToneMode; ts: number } | { type: "call"; ts: number }
   | { type: "incoming"; ch: number; who: string; ms: number; ts: number }
   | { type: "menuNext" } | { type: "menuMove"; d: number } | { type: "menuChange"; ts: number }
-  | { type: "mute" } | { type: "toneburst"; ts: number } | { type: "chNum"; n: string; ts: number }
+  | { type: "mute" } | { type: "star"; ts: number } | { type: "starReset" } | { type: "egg"; ts: number } | { type: "eggMsg"; msg: string } | { type: "toneburst"; ts: number } | { type: "chNum"; n: string; ts: number }
   | { type: "tick"; dt: number; ts: number; r1: number; r2: number };
 
 const LOCKED = ["ch", "chStep", "vol", "sq", "scan", "pw", "ctcss", "digit", "dialBack", "dialClear", "tone", "call", "menuNext", "menuMove", "menuChange", "pttDown", "toneburst", "chNum"];
@@ -232,13 +264,19 @@ function init(): S {
   const base: S = {
     on: true, ch: 0, vol: 12, sq: false, scan: false, scanAcc: 0, hang: 0, pw: 25, ctcss: false, lock: false,
     ptt: false, txMs: 0, callLeft: 0, callSeq: "", inc: null, tone: "5-ton", dial: "", menu: null, lvl: 0, peak: 0,
-    snd: true, lat: 42, netAcc: 0, log: [], seq: 1,
+    snd: true, lat: 42, netAcc: 0, log: [], seq: 1, star: 0, egg: 0, eggMsg: "",
   };
   const b = withLog(base, ts, "sys", "Simulatorn startad – ingen riktig radio är ansluten", {});
   return withLog(b, ts, "sys", "Radion påslagen · " + chDesc(0), {});
 }
 
 function reduce(s: S, a: Action): S {
+  const n = reduceInner(s, a);
+  if (a.type === "tick") return n.egg > 0 ? { ...n, egg: Math.max(0, n.egg - a.dt) } : n;
+  if (a.type === "star" || a.type === "egg" || a.type === "eggMsg") return n;
+  return n.star !== 0 ? { ...n, star: 0 } : n;
+}
+function reduceInner(s: S, a: Action): S {
   if (!s.on && ALWAYS.indexOf(a.type) < 0) return s;
   if (s.lock && LOCKED.indexOf(a.type) >= 0) return s;
   switch (a.type) {
@@ -316,6 +354,16 @@ function reduce(s: S, a: Action): S {
       const w = hwWarn(s, a.ts, i);
       return withLog(w, a.ts, "sys", (s.scan ? "Scan av · " : "") + chDesc(i) + " vald (direktval " + a.n + ")", { ch: i, scan: false, menu: null, dial: "" });
     }
+    case "star":
+      return { ...s, star: s.star + 1 };
+    case "starReset":
+      return s;
+    case "egg": {
+      const am = CHANNELS[s.ch].g === "AM" ? " · kräver PTS-specialtillstånd" : "";
+      return withLog(s, a.ts, "tone", "Easter egg: 16 × * + Enter – spelar upp ljudfilen" + am, { star: 0, dial: "", menu: null, egg: 6000, eggMsg: "EASTER EGG ♪", callSeq: "EASTER EGG", callLeft: s.callLeft > 0 ? s.callLeft : 3400, txMs: s.ptt || s.callLeft > 0 ? s.txMs : 0 });
+    }
+    case "eggMsg":
+      return withLog(s, Date.now(), "sys", a.msg, { eggMsg: a.msg.indexOf("saknas") >= 0 || a.msg.indexOf("kunde") >= 0 ? "EASTER EGG · LJUDFIL SAKNAS" : s.eggMsg });
     case "mute":
       return { ...s, snd: !s.snd };
     case "tick": {
@@ -595,6 +643,26 @@ function Leds({ s }: { s: S }) {
   );
 }
 
+/* Handjagarens ↵* är en delad tangent: kort tryck = "*", långt tryck (håll ≥ 600 ms) = Enter */
+function HjEnterStar({ x }: { x: Ctx }) {
+  const down = useRef(0);
+  const held = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clear = () => { if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; } };
+  const label = "Enter / * – kort tryck skriver *, håll ned minst 0,6 s för Enter";
+  return (
+    <button className={"hk2 bl" + (held.current ? " on" : "")} title={label} aria-label="Enter / * – kort tryck = * (Enter om meny eller inmatning är öppen), håll ned = Enter" style={{ touchAction: "none", userSelect: "none" }}
+      onPointerDown={() => { down.current = Date.now(); held.current = false; clear(); timer.current = setTimeout(() => { held.current = true; }, 600); }}
+      onPointerUp={() => { clear(); if (down.current === 0) return; const long = down.current > 0 && Date.now() - down.current >= 600; down.current = 0; x.pressKey(long ? "Ent" : "HStar"); }}
+      onPointerLeave={() => { clear(); down.current = 0; }}
+      onPointerCancel={() => { clear(); down.current = 0; }}
+      onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); x.pressKey(e.shiftKey ? "Ent" : "HStar"); } }}
+      onContextMenu={(e: SyntheticEvent) => e.preventDefault()}>
+      <MIcon k="enter" /><small>*</small>
+    </button>
+  );
+}
+
 /* ───────── Handjagare ───────── */
 function HandView({ x }: { x: Ctx }) {
   const { s, act, pressKey } = x;
@@ -643,7 +711,7 @@ function HandView({ x }: { x: Ctx }) {
             {key("4", "", "tq", () => pressKey("4"), "Tangent 4")}
             {key("5", "", "tq", () => pressKey("5"), "Tangent 5")}
             {key("6", "", "tq", () => pressKey("6"), "Tangent 6")}
-            <button className="hk2 bl" onClick={() => pressKey("Ent")} title="Enter / * – välj kanalnummer (1–2 siffror), skicka anrop (3+ siffror) eller bekräfta i menyn" aria-label="Enter"><MIcon k="enter" /><small>*</small></button>
+            <HjEnterStar x={x} />
             {key("7", "", "tq", () => pressKey("7"), "Tangent 7")}
             {key("8", "", "tq", () => pressKey("8"), "Tangent 8")}
             {key("9", "", "tq", () => pressKey("9"), "Tangent 9")}
@@ -688,7 +756,9 @@ function MobLcd({ s }: { s: S }) {
   const shown = c.g === "RP" ? c.rx : c.mhz;
   const w = effPw(s);
   let info = c.short + (c.g === "RP" ? " · UTANFÖR 68–88" : "");
-  if (s.menu !== null) info = "MENY " + (s.menu + 1) + "/" + MENU.length + " " + MENU[s.menu] + ": " + menuVal(s);
+  if (s.egg > 0) info = s.eggMsg;
+  else if (s.star > 0) info = "*" + s.star;
+  else if (s.menu !== null) info = "MENY " + (s.menu + 1) + "/" + MENU.length + " " + MENU[s.menu] + ": " + menuVal(s);
   else if (s.lock) info = "TANGENTLÅS";
   else if (tx) info = "SÄNDER " + (s.callLeft > 0 && !s.ptt ? s.callSeq : fmtTimer(s.txMs));
   else if (s.dial) info = (s.dial.length <= 2 ? "KAN " : "ANROP ") + s.dial + "_";
@@ -761,7 +831,7 @@ function MobilView({ x }: { x: Ctx }) {
             <button className={"mk bl" + (s.scan ? " on" : "")} onClick={() => pressKey("S")} title="S – scan">S</button>
             {pk("7", "7", "tq", "Tangent 7")}{pk("8", "8", "tq", "Tangent 8")}{pk("9", "9", "tq", "Tangent 9")}
             <button className={"mk bl" + (s.sq ? " on" : "")} onClick={() => pressKey("Sw")} title="Högtalare – brusspärr öppen/stängd" aria-label="Högtalare – brusspärr"><MIcon k="spk" /></button>
-            {pk("E", "*", "bl", "Tangent *")}{pk("0", "0", "tq", "Tangent 0")}{pk("F", "#", "bl", "Tangent #")}
+            {pk("Star", "*", "bl", "Tangent *")}{pk("0", "0", "tq", "Tangent 0")}{pk("F", "#", "bl", "Tangent #")}
             <button className="mk bl" onClick={() => pressKey("Ent")} title="Enter – välj kanalnummer (1–2 siffror), skicka anrop (3+ siffror) eller bekräfta i menyn" aria-label="Enter"><MIcon k="enter" /></button>
           </div>
           <div className="rstrip">
@@ -1398,7 +1468,7 @@ export default function App() {
     if (a.type === "call" && (st.dial.length === 0 || st.callLeft > 0)) bad = true;
     if (a.type === "toneburst" && (st.ptt || st.callLeft > 0)) bad = true;
     if (a.type === "chNum" && findCh(a.n, st.ch) < 0) bad = true;
-    if (bad) { if (snd) sfx.err(); if (a.type === "chNum") dispatch(a); return; }
+    if (bad) { if (snd) sfx.err(); if (a.type === "chNum") dispatch(a); else if (st.star !== 0) dispatch({ type: "starReset" }); return; }
     if (snd) {
       switch (a.type) {
         case "power": if (st.on) sfx.off(); else sfx.init(); break;
@@ -1414,6 +1484,13 @@ export default function App() {
       }
     }
     dispatch(a);
+    if (a.type === "egg") {
+      playEasterEggAudio(st.snd, (res) => {
+        if (res === "fallback") dispatch({ type: "eggMsg", msg: "Easter egg: ljudfilen " + EASTER_EGG_AUDIO_URL + " saknas eller kunde inte spelas – placeholder-ljud spelat" });
+        else if (res === "muted") dispatch({ type: "eggMsg", msg: "Easter egg: ljudet är avstängt (Ljud: Av)" });
+        else dispatch({ type: "eggMsg", msg: "Easter egg: ljudfilen spelas upp" });
+      });
+    }
   }, []);
 
   const pttPress = useCallback((down: boolean) => {
@@ -1426,12 +1503,22 @@ export default function App() {
   const pressKey = useCallback((k: string) => {
     const st = stRef.current; const ts = Date.now();
     const digitKey = k.length === 1 && "0123456789".indexOf(k) >= 0;
+    if (k === "HStar" && st.on && isTx(st)) k = "Ent";
     if (st.on && isTx(st) && (digitKey || DT_OF[k])) {
       const E = ensureEng();
       if (E && st.snd) { const f = toneFreqs("DTMF", digitKey ? k : DT_OF[k]); if (f.length) beep(f, 110, 0.06, "sine", 0); }
+      if (st.star !== 0) dispatch({ type: "starReset" });
       return;
     }
     if (st.lock && k !== "X" && k !== "On") { act({ type: "chStep", d: 0, ts }); return; }
+    if (k === "HStar") k = st.on && !isTx(st) && (st.menu !== null || st.dial !== "") ? "Ent" : "Star";
+    if (k === "Star" && st.on && !isTx(st) && st.menu === null) {
+      const E = ensureEng();
+      if (E && st.snd) sfx.key();
+      act({ type: "star", ts });
+      return;
+    }
+    if (k === "Star") k = "E";
     switch (k) {
       case "On": act({ type: "power", ts }); break;
       case "X": act({ type: "lock", ts }); break;
@@ -1444,6 +1531,7 @@ export default function App() {
       case "Sw": case "Sq": case "Hs": act({ type: "sq", ts }); break;
       case "Al": act({ type: "call", ts }); break;
       case "Ent":
+        if (st.star === EASTER_EGG_STARS && st.menu === null && !isTx(st)) { act({ type: "egg", ts }); break; }
         if (st.menu !== null) act({ type: "menuChange", ts });
         else if (st.dial.length === 0) { kindRef.current = "ok"; act({ type: "menuNext" }); }
         else if (st.dial.length <= 2) act({ type: "chNum", n: st.dial, ts });
