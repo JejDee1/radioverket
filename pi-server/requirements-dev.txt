@@ -1,0 +1,4 @@
+# Bara för att köra de automatiska testerna
+-r requirements.txt
+pytest>=8
+httpx>=0.27

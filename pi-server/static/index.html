@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radioverket – Pi-server</title>
+<style>
+  :root { --bg:#0d1b2a; --panel:#13263b; --line:#24405e; --txt:#e8eef5; --dim:#8fa6bf; --ok:#3ecf8e; --tx:#ff4d4d; --warn:#ffb020; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  header { padding:14px 18px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  h1 { font-size:20px; margin:0; letter-spacing:.5px; }
+  .badge { font-size:12px; padding:3px 8px; border-radius:99px; background:var(--line); color:var(--dim); }
+  main { max-width:900px; margin:0 auto; padding:16px; display:grid; gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  input, select, button { font:inherit; border-radius:8px; border:1px solid var(--line); background:#0b1724; color:var(--txt); padding:10px 12px; }
+  button { cursor:pointer; background:#1d3a59; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  #ptt { width:100%; height:120px; font-size:26px; font-weight:700; border-radius:16px; background:#1f4d33; border-color:#2f7a50; user-select:none; touch-action:none; }
+  #ptt.on { background:var(--tx); border-color:#ff8080; }
+  #ptt.locked { background:#3a3a3a; border-color:#555; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .grow { flex:1; min-width:200px; }
+  .dim { color:var(--dim); font-size:13px; }
+  .warn { color:var(--warn); }
+  #log { font-family:ui-monospace,Consolas,monospace; font-size:12px; max-height:180px; overflow:auto; white-space:pre-wrap; color:var(--dim); }
+  .meter { height:10px; background:#0b1724; border-radius:6px; overflow:hidden; }
+  .meter > div { height:100%; width:0; background:var(--ok); transition:width .3s; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>RADIOVERKET · Pi-server</h1>
+  <span class="badge" id="mode">ansluter…</span>
+</header>
+<main>
+  <section class="card" id="loginCard">
+    <h2 style="margin-top:0">Logga in</h2>
+    <form id="loginForm" class="row">
+      <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN-kod" class="grow">
+      <button type="submit">Logga in</button>
+    </form>
+    <p class="dim" id="loginMsg"></p>
+  </section>
+
+  <section id="app" class="hidden" style="display:grid;gap:14px">
+    <div class="card">
+      <div class="row">
+        <select id="chan" class="grow"></select>
+      </div>
+      <p id="chanInfo" class="dim"></p>
+    </div>
+    <div class="card">
+      <button id="ptt">HÅLL FÖR ATT SÄNDA</button>
+      <p class="dim" id="pttInfo">Håll knappen (eller mellanslag). PTT släpps automatiskt efter max-tiden eller om anslutningen bryts.</p>
+      <div class="row">
+        <label class="row dim"><input type="checkbox" id="useMic"> Skicka mikrofonljud vid sändning (kräver https eller localhost)</label>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row"><span class="dim">Signal (RSSI)</span><span id="rssi" class="dim"></span></div>
+      <div class="meter"><div id="meter"></div></div>
+      <div class="row" style="margin-top:10px">
+        <button id="listen">🔊 Lyssna</button>
+        <button id="tone1">Sänd tonkod 1 (Call_1)</button>
+      </div>
+    </div>
+    <div class="card"><div class="dim">Logg</div><div id="log"></div></div>
+  </section>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let token = sessionStorage.getItem("rv_token") || "";
+  let ws = null, hb = null, pttDown = false, channels = [], current = null;
+  let audioWs = null, actx = null, playTime = 0, mic = null, micNode = null, fmt = null;
+
+  const log = (t) => { const d = new Date().toLocaleTimeString("sv-SE"); $("log").textContent = d + "  " + t + "\n" + $("log").textContent; };
+  const api = async (path, body) => {
+    const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: body ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.detail || r.statusText), { status: r.status });
+    return j;
+  };
+
+  fetch("/api/health").then(r => r.json()).then(h => { $("mode").textContent = h.mode === "mock" ? "TESTLÄGE (simulator)" : "RIKTIG RADIO (serie)"; });
+
+  $("loginForm").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: $("pin").value }) });
+      const j = await r.json();
+      if (!r.ok) { $("loginMsg").textContent = j.detail || "Fel"; return; }
+      token = j.token; sessionStorage.setItem("rv_token", token); start();
+    } catch (err) { $("loginMsg").textContent = String(err); }
+  };
+
+  async function start() {
+    try {
+      const data = await api("/api/channels");
+      channels = data.channels;
+      $("chan").innerHTML = channels.map(c => '<option value="' + c.id + '">' + (c.tx_mojlig ? "📡 " : "🔒 ") + c.namn + " · " + c.tx_mhz.toFixed(4).replace(".", ",") + " MHz · " + c.grupp + "</option>").join("");
+      $("chan").value = data.current;
+      $("loginCard").classList.add("hidden"); $("app").classList.remove("hidden");
+      connect();
+    } catch (err) {
+      if (err.status === 401) { token = ""; sessionStorage.removeItem("rv_token"); }
+      $("loginMsg").textContent = err.message;
+    }
+  }
+
+  function connect() {
+    const proto = location.protocol === "https:" ? "wss://" : "ws://";
+    ws = new WebSocket(proto + location.host + "/ws/control?token=" + encodeURIComponent(token));
+    ws.onopen = () => { log("Ansluten"); hb = setInterval(() => ws.readyState === 1 && ws.send(JSON.stringify({ type: "heartbeat" })), 1000); };
+    ws.onclose = () => { clearInterval(hb); log("Anslutningen bröts – försöker igen"); setPtt(false, true); setTimeout(connect, 2000); };
+    ws.onmessage = (ev) => {
+      const m = JSON.parse(ev.data);
+      if (m.type === "hello" || m.type === "status") render(m.status);
+      else if (m.type === "error") { log("⚠ " + m.detail); setPtt(false, true); }
+      else if (m.type === "channel") log("Kanal: " + m.channel.namn);
+    };
+  }
+
+  let lastRelease = null;
+  function render(s) {
+    current = s.channel;
+    if (document.activeElement !== $("chan")) $("chan").value = s.channel.id;
+    $("chanInfo").innerHTML = "RX " + s.channel.rx_mhz + " MHz · TX " + s.channel.tx_mhz + " MHz · max " + s.channel.max_w + " W<br>" + (s.channel.tx_mojlig ? "Sändning tillåten." : '<span class="warn">🔒 ' + s.channel.tx_sparrorsak + "</span>") + (s.channel.kommentar ? "<br>" + s.channel.kommentar : "");
+    const p = s.ptt;
+    $("ptt").classList.toggle("on", p.active);
+    $("ptt").classList.toggle("locked", !s.channel.tx_mojlig);
+    $("ptt").textContent = !s.channel.tx_mojlig ? "🔒 SÄNDNING SPÄRRAD" : p.active ? "SÄNDER · " + Math.ceil(p.seconds_left) + " s kvar" : "HÅLL FÖR ATT SÄNDA";
+    $("tone1").disabled = !s.channel.tx_mojlig;
+    const rssi = s.radio.rssi_dbm;
+    $("rssi").textContent = rssi != null ? rssi + " dBm" + (s.radio.carrier ? " · bärvåg" : "") : (s.radio.rx_hex_tail || "");
+    $("meter").style.width = rssi != null ? Math.max(0, Math.min(100, (rssi + 120) * 1.6)) + "%" : "0";
+    const relKey = p.last_release_reason + ":" + (p.active ? 1 : 0);
+    if (!p.active && p.last_release_reason && p.last_release_reason !== "anvandare" && relKey !== lastRelease) { log("⚠ " + p.last_release_text); setPtt(false, true); }
+    lastRelease = relKey;
+  }
+
+  $("chan").onchange = () => ws && ws.send(JSON.stringify({ type: "channel", id: $("chan").value }));
+
+  function setPtt(on, silent) {
+    if (pttDown === on) return;
+    pttDown = on;
+    if (!silent && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "ptt", on }));
+    if (on && $("useMic").checked) startMic(); else stopMic();
+  }
+  const btn = $("ptt");
+  btn.addEventListener("pointerdown", (e) => { e.preventDefault(); btn.setPointerCapture(e.pointerId); setPtt(true); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => btn.addEventListener(ev, () => setPtt(false)));
+  window.addEventListener("keydown", (e) => { if (e.code === "Space" && !e.repeat && e.target.tagName !== "INPUT" && e.target.tagName !== "SELECT") { e.preventDefault(); setPtt(true); } });
+  window.addEventListener("keyup", (e) => { if (e.code === "Space") setPtt(false); });
+  window.addEventListener("blur", () => setPtt(false));
+  $("tone1").onclick = () => ws && ws.send(JSON.stringify({ type: "tone", call: 1 }));
+
+  // ---- ljud ----
+  function openAudio() {
+    if (audioWs) return;
+    const proto = location.protocol === "https:" ? "wss://" : "ws://";
+    audioWs = new WebSocket(proto + location.host + "/ws/audio?token=" + encodeURIComponent(token));
+    audioWs.binaryType = "arraybuffer";
+    audioWs.onmessage = (ev) => {
+      if (typeof ev.data === "string") { fmt = JSON.parse(ev.data); log("Ljud: " + fmt.backend + ", " + fmt.sample_rate + " Hz"); return; }
+      if (!actx || !fmt || !listening) return;
+      const pcm = new Int16Array(ev.data), buf = actx.createBuffer(1, pcm.length, fmt.sample_rate), ch = buf.getChannelData(0);
+      for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+      const src = actx.createBufferSource(); src.buffer = buf; src.connect(actx.destination);
+      playTime = Math.max(playTime, actx.currentTime + 0.05); src.start(playTime); playTime += buf.duration;
+    };
+    audioWs.onclose = () => { audioWs = null; };
+  }
+  let listening = false;
+  $("listen").onclick = () => {
+    actx = actx || new AudioContext(); actx.resume(); openAudio();
+    listening = !listening; $("listen").textContent = listening ? "🔇 Sluta lyssna" : "🔊 Lyssna";
+  };
+  async function startMic() {
+    try {
+      actx = actx || new AudioContext(); openAudio();
+      mic = mic || await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const src = actx.createMediaStreamSource(mic);
+      micNode = actx.createScriptProcessor(2048, 1, 1);
+      micNode.onaudioprocess = (e) => {
+        if (!pttDown || !audioWs || audioWs.readyState !== 1 || !fmt) return;
+        const inp = e.inputBuffer.getChannelData(0), ratio = actx.sampleRate / fmt.sample_rate, n = Math.floor(inp.length / ratio), out = new Int16Array(n);
+        for (let i = 0; i < n; i++) out[i] = Math.max(-1, Math.min(1, inp[Math.floor(i * ratio)])) * 32767;
+        audioWs.send(out.buffer);
+      };
+      src.connect(micNode); micNode.connect(actx.destination);
+    } catch (err) { log("Mikrofon: " + err.message); }
+  }
+  function stopMic() { if (micNode) { micNode.disconnect(); micNode = null; } }
+
+  if (token) start();
+})();
+<\/script>
+</body>
+</html>

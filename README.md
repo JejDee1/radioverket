@@ -79,3 +79,8 @@ npm run dev     # http://localhost:8080
 ## Logotyper
 
 `logos/` innehåller Radioverkets v2-logotyper (PNG) och SVG-källor i `logos/svg/`.
+
+
+## Raspberry Pi-servern (pi-server/)
+
+Mappen [`pi-server/`](pi-server/README.md) innehåller servern som ska styra den riktiga radion från en Raspberry Pi: PIN-inloggning, kanalbank med sändspärrar (`channels.json`), PTT-vakthund, testläge utan radio och ett installationsskript. Fjärråtkomst via Tailscale: [docs/FJARRATKOMST.md](docs/FJARRATKOMST.md). Simulatorn ovan påverkas inte.

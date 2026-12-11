@@ -1,0 +1,22 @@
+# systemd-tjänst för Radioverket. install.sh fyller i __USER__ och __DIR__
+# och kopierar filen till /etc/systemd/system/radioverket.service
+[Unit]
+Description=Radioverket – fjärrstyrning av C52 Aurora
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+SupplementaryGroups=dialout audio
+WorkingDirectory=__DIR__
+ExecStart=__DIR__/.venv/bin/python __DIR__/app.py
+Restart=on-failure
+RestartSec=3
+# Ge servern tid att släppa PTT innan den stängs
+KillSignal=SIGTERM
+TimeoutStopSec=10
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

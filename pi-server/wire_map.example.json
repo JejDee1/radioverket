@@ -1,0 +1,36 @@
+{
+  "_läs_mig": [
+    "MALL – innehåller INGA riktiga bytes. Radions serieprotokoll är inte dokumenterat i NIRPL.pdf.",
+    "Fyll i hex-bytes som du har FÅNGAT från Comline-servern (Wireshark + USBPcap) när du tryckt",
+    "på motsvarande knapp i den virtuella Auroran. Spara sedan filen som wire_map.json.",
+    "Nycklar: NIRPL-funktionsnamn från Appendix B (t.ex. ChStep), 'key:<tangent>' från Appendix C",
+    "(t.ex. key:5, key:M), och för PTT '/press' och '/release' (t.ex. Tx_Ls/press).",
+    "Tomma värden (\"\") räknas som ej inspelade – de kommandona skickas aldrig.",
+    "Servern vägrar starta seriell styrning med namn som inte finns i NIRPL-dokumentationen."
+  ],
+  "prefix_hex": "",
+  "suffix_hex": "",
+  "commands": {
+    "Tx_Ls/press": "",
+    "Tx_Ls/release": "",
+    "Ch_Sel": "",
+    "ChStep": "",
+    "ChStepDn": "",
+    "Sq_Tgl": "",
+    "Scan_Tgl": "",
+    "Vol_+": "",
+    "Vol_-": "",
+    "Call_1": "",
+    "key:0": "", "key:1": "", "key:2": "", "key:3": "", "key:4": "",
+    "key:5": "", "key:6": "", "key:7": "", "key:8": "", "key:9": "",
+    "key:M": "", "key:Et": ""
+  },
+  "macros": {
+    "_kanalval": "Stegen för kanalval. 'digits' = kanalnumrets siffror. EJ VERIFIERAT – justera efter avlyssning.",
+    "channel_select": ["func:Ch_Sel", "digits"]
+  },
+  "rx_patterns": {
+    "_info": "Byte-mönster i det radion skickar, t.ex. när den tar emot bärvåg. Fyll i efter avlyssning.",
+    "carrier": ""
+  }
+}

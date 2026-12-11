@@ -1,0 +1,7 @@
+# Radioverket Pi-server – Python-paket (installeras automatiskt av install.sh)
+fastapi>=0.110
+uvicorn[standard]>=0.29
+websockets>=12
+pyserial>=3.5
+# USB-ljudkort på Raspberry Pi (kräver systempaketet libportaudio2). Saknas det kör servern simulerat ljud.
+sounddevice>=0.4.6
