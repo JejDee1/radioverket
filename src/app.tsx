@@ -1528,7 +1528,7 @@ const CSS = [
   "}",
   "/* Handjagare enligt foto, upprätt */",
   ".hj{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px 18px 10px;gap:8px}",
-  ".hjbody{position:relative;height:min(780px,calc(100vh - 290px));min-height:380px;aspect-ratio:0.52/1;max-width:calc(100% - 40px);margin-left:32px;display:flex;flex-direction:column;border-radius:34px 34px 42px 42px;background:linear-gradient(90deg,#141517 0%,#2b2d30 8%,#232528 50%,#2b2d30 92%,#121315 100%);border:1px solid #070808;box-shadow:inset 0 2px 0 #4a4d51,0 24px 46px rgba(0,0,0,.65);padding:0 5% 4%}",
+  ".hjbody{position:relative;height:min(780px,calc(100vh - 290px));min-height:380px;aspect-ratio:0.52/1;max-width:calc(100% - 40px);margin-left:32px;display:flex;flex-direction:column;border-radius:34px 34px 42px 42px;background:linear-gradient(90deg,#141517 0%,#2b2d30 8%,#232528 50%,#2b2d30 92%,#121315 100%);border:1px solid #070808;box-shadow:inset 0 2px 0 #4a4d51,0 24px 46px rgba(0,0,0,.65);padding:0 20px 28px}",
   ".hjtop{position:relative;flex:0 0 auto;height:11%;min-height:46px;display:flex;align-items:flex-end;justify-content:space-between;gap:6px;padding:0 1% 8px}",
   ".hjknobwrap{display:flex;align-items:center;gap:5px;flex:0 0 auto}",
   ".hjknob{position:relative;width:34px;height:34px;border-radius:50% 50% 8px 8px;cursor:pointer;background:repeating-conic-gradient(#09090a 0 7deg,#3c3e42 7deg 10deg,#161719 10deg 15deg);box-shadow:0 3px 0 #050505,inset 0 0 0 3px #222427}",
@@ -1539,7 +1539,7 @@ const CSS = [
   ".hjtb button.on{box-shadow:0 3px 0 #1f2f6b,0 0 0 2px #b4ee00}",
   ".hjtb button:active{transform:translateY(2px)}",
   ".ant{position:relative;align-self:stretch;width:28px;flex:0 0 28px}",
-  ".ant .rod{position:absolute;left:50%;margin-left:-5px;bottom:14px;width:10px;height:calc(100% + 16px);border-radius:6px 6px 0 0;background:linear-gradient(90deg,#0a0a0b,#4a4d52 45%,#0c0c0d)}",
+  ".ant .rod{position:absolute;left:50%;margin-left:-5px;bottom:14px;width:10px;height:calc(100% + 44px);border-radius:6px 6px 0 0;background:linear-gradient(90deg,#0a0a0b,#4a4d52 45%,#0c0c0d)}",
   ".ant .bnc{position:absolute;left:2px;right:2px;bottom:0;height:18px;border-radius:3px;background:linear-gradient(90deg,#6d7177,#e3e5e7 40%,#8b8f95 70%,#5c6066);box-shadow:0 1px 2px #000}",
   ".hjfront{flex:1;min-height:0;display:flex;flex-direction:column;border-radius:18px;background:linear-gradient(180deg,#1c1d20,#17181a);box-shadow:inset 0 3px 8px rgba(0,0,0,.7),inset 0 0 0 1px #0d0e0f;padding:3% 5% 3%}",
   ".hjbrand{display:flex;align-items:center;gap:6px;flex:0 0 auto;color:#fff}",
@@ -1738,6 +1738,7 @@ const CSS = [
   ".rv.m .tb.on{background:#F7C922!important;color:#091424!important;border-color:#F7C922!important}",
   ".rv.m .rng{accent-color:#58B4FF!important;background:transparent!important}",
   "@media (max-width:700px){.rv.m .modern{background:#091424!important}.rv.m .pttc{background:transparent!important;border:0!important;box-shadow:none!important}}",
+  "@media (max-width:700px){.hjbody{padding:0 14px 18px}}",
 ].join("\n");
 
 /* ───────── App ───────── */
