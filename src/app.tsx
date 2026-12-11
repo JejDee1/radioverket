@@ -370,7 +370,7 @@ type Action =
   | { type: "tone"; m: ToneMode; ts: number } | { type: "call"; ts: number }
   | { type: "incoming"; ch: number; who: string; ms: number; ts: number }
   | { type: "menuNext" } | { type: "menuMove"; d: number } | { type: "menuChange"; ts: number }
-  | { type: "mute" } | { type: "star"; ts: number } | { type: "starReset" } | { type: "egg"; ts: number } | { type: "eggMsg"; msg: string } | { type: "toneburst"; ts: number } | { type: "chNum"; n: string; ts: number }
+  | { type: "mute" } | { type: "logClear" } | { type: "star"; ts: number } | { type: "starReset" } | { type: "egg"; ts: number } | { type: "eggMsg"; msg: string } | { type: "toneburst"; ts: number } | { type: "chNum"; n: string; ts: number }
   | { type: "tick"; dt: number; ts: number; r1: number; r2: number };
 
 const LOCKED = ["ch", "chStep", "vol", "sq", "scan", "pw", "ctcss", "digit", "dialBack", "dialClear", "tone", "call", "menuNext", "menuMove", "menuChange", "pttDown", "toneburst", "chNum"];
@@ -481,6 +481,8 @@ function reduceInner(s: S, a: Action): S {
     }
     case "eggMsg":
       return withLog(s, Date.now(), "sys", a.msg, { eggMsg: a.msg.indexOf("saknas") >= 0 || a.msg.indexOf("kunde") >= 0 ? "EASTER EGG · LJUDFIL SAKNAS" : s.eggMsg });
+    case "logClear":
+      return { ...s, log: [] };
     case "mute":
       return { ...s, snd: !s.snd };
     case "tick": {
@@ -997,6 +999,17 @@ type Tab = "kan" | "snabb" | "anrop" | "logg";
 const TABS: { id: Tab; label: string }[] = [{ id: "kan", label: "Kanaler" }, { id: "snabb", label: "Snabbval" }, { id: "anrop", label: "Anrop" }, { id: "logg", label: "Logg" }];
 const TONEKEYS = ["1", "2", "3", "A", "4", "5", "6", "B", "7", "8", "9", "C", "*", "0", "#", "D"];
 
+function hwBadge(c: Ch): string {
+  if (c.g === "MA") return "Kräver C54";
+  if (c.g === "RP") {
+    if (c.band === "70 cm UHF") return "Kräver C55";
+    if (c.band === "2 m VHF") return "Kräver C54";
+    return "Utanför 68–88 MHz";
+  }
+  return "C52 68–88 MHz";
+}
+const RV_GROUPS: Record<string, string> = { alla: "Alla", K25: "69 MHz · 25 W", K5: "69 MHz · 5 W", AK: "Åkeri", AM: "4 m", MA: "Marin VHF", RP: "Repeatrar GBG" };
+
 function RvView({ x, q, setQ, grp, setGrp, pttMode, setPttMode, tonePanel, setTonePanel }: {
   x: Ctx; q: string; setQ: (v: string) => void; grp: "alla" | Grp; setGrp: (g: "alla" | Grp) => void;
   pttMode: "hold" | "toggle"; setPttMode: (m: "hold" | "toggle") => void; tonePanel: boolean; setTonePanel: (v: boolean) => void;
@@ -1007,7 +1020,7 @@ function RvView({ x, q, setQ, grp, setGrp, pttMode, setPttMode, tonePanel, setTo
   const dis = !s.on; const dlock = !s.on || s.lock;
   const ql = q.trim().toLowerCase();
   const list = CHANNELS.map((ch, i) => ({ ch, i })).filter(({ ch }) => (grp === "alla" || ch.g === grp) && (ql === "" || (ch.name + " " + ch.code + " " + fmtMhz(ch.mhz) + " " + fmtMhz(ch.rx) + " " + (ch.note || "")).toLowerCase().indexOf(ql) >= 0));
-  const status = !s.on ? "RADION AV" : tx ? (s.callLeft > 0 && !s.ptt ? "SÄNDER ANROP " + s.callSeq : "SÄNDER · " + fmtTimer(s.txMs)) : rx && s.inc ? "MOTTAGER · " + s.inc.who.toUpperCase() : s.scan ? "SÖKER…" : s.sq ? "SPÄRR ÖPPEN · BRUS" : "KANALEN LEDIG";
+  const status = !s.on ? "RADION AV" : tx ? (s.callLeft > 0 && !s.ptt ? "SÄNDER ANROP " + s.callSeq : "SÄNDER · " + fmtTimer(s.txMs)) : rx && s.inc ? "MOTTAR · " + s.inc.who.toUpperCase() : s.scan ? "SÖKER…" : s.sq ? "SPÄRR ÖPPEN · BRUS" : "KANALEN LEDIG";
   const heroCls = "hero" + (!s.on ? " off" : tx ? " tx" : rx ? " rx" : "");
   const noteGrp: Grp = grp === "alla" ? c.g : grp;
   const sh = (t: Tab) => (tab === t ? " show" : "");
@@ -1017,11 +1030,12 @@ function RvView({ x, q, setQ, grp, setGrp, pttMode, setPttMode, tonePanel, setTo
   const hold = holdProps(x);
   const pttHandlers = pttMode === "hold" ? hold : { onPointerDown: () => pttPress(true), onContextMenu: hold.onContextMenu };
   const modeSeg = (
-    <div className="seg2">
+    <div className="seg2 full">
       <button className={pttMode === "hold" ? "on" : ""} onClick={() => setPttMode("hold")}>Håll</button>
-      <button className={pttMode === "toggle" ? "on" : ""} onClick={() => setPttMode("toggle")}>Lås på</button>
+      <button className={pttMode === "toggle" ? "on" : ""} onClick={() => setPttMode("toggle")}>Växla</button>
     </div>
   );
+  const hw = hwBadge(c);
   return (
     <div className="modern">
       <div className={heroCls}>
@@ -1030,55 +1044,55 @@ function RvView({ x, q, setQ, grp, setGrp, pttMode, setPttMode, tonePanel, setTo
           <div style={{ minWidth: 0 }}>
             <div className="hname">{c.name}</div>
             <div className="hfreq">{c.g === "RP" ? fmtMhz(c.rx) : fmtMhz(c.mhz)} <small>MHz{c.g === "RP" ? " · RX ut · TX in " + fmtMhz(c.mhz) : c.dup ? " · RX " + fmtMhz(c.rx) + " · duplex" : " · simplex"}</small></div>
+            <div className="hbadges">
+              <span className={"hb" + (hw === "C52 68–88 MHz" ? " ok" : " warn")}>{hw}</span>
+              <span className="hb">{c.dup ? "Duplex" : "Simplex"}</span>
+              <span className="hb">{w} W</span>
+              {c.g === "AM" ? <span className="hb warn">PTS-tillstånd</span> : null}
+            </div>
           </div>
         </div>
         <div className="hr">
-          <div className="hstat">{status}</div>
-          <Vu lvl={s.lvl} peak={s.peak} seg={36} h={26} />
+          <div className="hstat"><i className={"sd" + (!s.on ? " off" : tx ? " tx" : rx ? " rx" : "")} />{status}</div>
+          <Vu lvl={s.lvl} peak={s.peak} seg={36} h={22} />
           <div className="chips">
             <span className={"chip" + (tx ? " tx" : "")}>TX</span>
             <span className={"chip" + (rx ? " rx" : "")}>RX</span>
             <span className={"chip" + (s.scan ? " on" : "")}>SCAN</span>
             <span className={"chip" + (s.ctcss ? " on" : "")}>CTCSS 88,5 Hz</span>
-            <span className={"chip" + (s.on ? " on" : "")}>{w} W</span>
             {s.lock ? <span className="chip warn">TANGENTLÅS</span> : null}
-            {c.g === "MA" ? <span className="chip warn">KRÄVER C54-HÅRDVARA</span> : null}
-            {c.g === "RP" ? <span className="chip warn">UTANFÖR 68–88 MHz</span> : null}
-            {c.g === "AM" ? <span className="chip warn">PTS-TILLSTÅND</span> : null}
           </div>
+        </div>
+        <div className="sysline">
+          <span className="sy"><i className="nd ok" />Pi <em>simulerad</em></span>
+          <span className="sy"><i className={"nd" + (s.on ? " ok" : "")} />Comline <em>{s.on ? "radion svarar" : "radion av"}</em></span>
+          <span className="sy"><i className="nd ok" />C52 <em>TRX3001 B · 68–88 MHz</em></span>
+          <span className="sy"><i className={"nd" + (s.snd ? " ok" : "")} />Ljud <em>{s.snd ? "på · " + s.lat + " ms" : "av"}</em></span>
         </div>
       </div>
 
-      <div className={"netstrip pn" + sh("logg")}>
-        <div className="nt"><i className="nd ok" /><b>Raspberry Pi</b><span>simulerad · uppkopplad</span></div>
-        <div className="nt"><i className={"nd" + (s.on ? " ok" : "")} /><b>Comline (USB)</b><span>{s.on ? "simulerad · radion svarar" : "radion är avstängd"}</span></div>
-        <div className="nt"><i className="nd ok" /><b>WebRTC-ljud</b><span>{s.lat} ms · simulerat</span></div>
-        <div className="nt"><i className="nd ok" /><b>Säker tunnel</b><span>simulerad</span></div>
-      </div>
-
-      <div className="mg">
-        <div className="col">
+      <div className="rvgrid">
+        <div className="rvcol rvleft">
           <div className="card pttc">
-            <div className="ct">Sänd</div>
+            <div className="ct">Sändning</div>
             <button className={"bigptt" + (tx ? " tx" : "")} disabled={dis} aria-label="Sänd (PTT)" style={{ touchAction: "none" }} {...pttHandlers}>
               <span className="bp1">{tx ? "SÄNDER" : "SÄND"}</span>
               <span className="bp2">{tx ? fmtTimer(s.txMs) : pttMode === "hold" ? "Håll nedtryckt · eller håll Mellanslag" : "Tryck för att sända · tryck igen för att sluta"}</span>
             </button>
-            <div className="row hm" style={{ marginTop: 12 }}><span className="lbl">Sändläge</span>{modeSeg}</div>
+            <div className="pttmode">{modeSeg}</div>
           </div>
 
-          <div className={"card pn" + sh("snabb")}>
+          <div className={"card pn snabb" + sh("snabb")}>
             <div className="ct">Snabbval</div>
             <div className="tiles">
               <Tile label="Scan" value={s.scan ? "PÅ" : "AV"} on={s.scan} disabled={dlock} onClick={() => act({ type: "scan", ts: Date.now() })} />
+              <Tile label="CTCSS" value={s.ctcss ? "PÅ" : "AV"} on={s.ctcss} disabled={dlock} onClick={() => act({ type: "ctcss", ts: Date.now() })} />
               <Tile label="Brusspärr" value={s.sq ? "ÖPPEN" : "STÄNGD"} on={s.sq} disabled={dlock} onClick={() => act({ type: "sq", ts: Date.now() })} />
-              <Tile label="Uteffekt" value={w + " W"} on={true} disabled={dlock} hint="Växlar mellan 1, 5 och 25 W (kanalen begränsar)" onClick={() => act({ type: "pw", ts: Date.now() })} />
-              <Tile label="CTCSS 88,5 Hz" value={s.ctcss ? "PÅ" : "AV"} on={s.ctcss} disabled={dlock} onClick={() => act({ type: "ctcss", ts: Date.now() })} />
-              <Tile label="5-ton / DTMF" value={tonePanel ? "PANEL VISAS" : "PANEL DOLD"} on={tonePanel} onClick={() => setTonePanel(!tonePanel)} />
               <Tile label="Tangentlås" value={s.lock ? "PÅ" : "AV"} on={s.lock} disabled={dis} onClick={() => act({ type: "lock", ts: Date.now() })} />
               <Tile label="1750 Hz" value="TONSTÖT" on={false} disabled={dlock} hint="Tonstöt för att öppna repeater" onClick={() => act({ type: "toneburst", ts: Date.now() })} />
+              <Tile label="Effekt" value={w + " W"} on={true} disabled={dlock} hint="Växlar mellan 1, 5 och 25 W (kanalen begränsar)" onClick={() => act({ type: "pw", ts: Date.now() })} />
             </div>
-            <div className="row" style={{ marginTop: 12 }}>
+            <div className="row" style={{ marginTop: 10 }}>
               <span className="lbl">Uteffekt</span>
               <div className="seg2">
                 {([1, 5, 25] as Pw[]).map((v) => (
@@ -1086,38 +1100,68 @@ function RvView({ x, q, setQ, grp, setGrp, pttMode, setPttMode, tonePanel, setTo
                 ))}
               </div>
             </div>
-            <div className="row" style={{ marginTop: 12 }}>
+            <div className="row" style={{ marginTop: 8 }}>
               <span className="lbl">Volym</span>
               <input className="rng" type="range" min={0} max={15} value={s.vol} disabled={dlock} aria-label="Volym" onChange={(e: ChangeEvent<HTMLInputElement>) => act({ type: "vol", v: Number(e.target.value) })} />
-              <b className="vnum">{s.vol}</b>
+              <b className="vnum">{Math.round(s.vol / 15 * 100)}%</b>
             </div>
-            <div className="row dm" style={{ marginTop: 12 }}><span className="lbl">Sändläge</span>{modeSeg}</div>
-            {s.lock ? <div className="note">Tangentlåset är på – kanal, volym och snabbval är låsta. Sändknappen fungerar som vanligt.</div> : null}
+            <div className="row dm" style={{ marginTop: 8 }}><span className="lbl">Sändläge</span>{modeSeg}</div>
+            {s.lock ? <div className="note">Tangentlåset är på – kanal, volym och snabbval är låsta.</div> : null}
           </div>
         </div>
 
-        <div className="col">
-          <div className={"card pn kanc" + sh("kan")}>
-            <div className="ct">Kanalbank <span className="sm">· simulatorns exempelbank</span></div>
-            <input className="srch" type="text" placeholder="Sök kanal, benämning eller frekvens…" value={q} aria-label="Sök kanal" onChange={(e: ChangeEvent<HTMLInputElement>) => setQ(e.target.value)} />
-            <div className="gchips">
-              {GROUPS.map((g) => (<button key={g.id} className={"gc" + (grp === g.id ? " on" : "")} onClick={() => setGrp(g.id)}>{g.label}</button>))}
+        <div className={"card pn kanc rvmid" + sh("kan")}>
+          <div className="ct">Kanalbank <span className="sm">· {list.length} kanaler</span></div>
+          <input className="srch" type="text" placeholder="Sök kanal, benämning eller frekvens…" value={q} aria-label="Sök kanal" onChange={(e: ChangeEvent<HTMLInputElement>) => setQ(e.target.value)} />
+          <div className="gchips">
+            {GROUPS.map((g) => (<button key={g.id} className={"gc" + (grp === g.id ? " on" : "")} onClick={() => setGrp(g.id)}>{RV_GROUPS[g.id]}{g.id === "alla" ? " (" + N + ")" : ""}</button>))}
+          </div>
+          <div className={"gnote" + (noteGrp === "MA" || noteGrp === "AM" || noteGrp === "RP" ? " warn" : "")}>{GNOTE[noteGrp]}</div>
+          <div className="clist">
+            {list.map(({ ch, i }) => {
+              const a1 = i === s.ch; const busy = a1 && rx;
+              return (
+                <button key={ch.code + i} className={"ci" + (a1 ? " active" : "") + (busy ? " busy" : "")} disabled={dlock} onClick={() => act({ type: "ch", i, ts: Date.now() })}>
+                  <span className="cc">{ch.code}</span>
+                  <span className="cn"><b>{ch.name}</b><em>{freqTxt(ch)}{ch.note ? " · " + ch.note : ""}</em></span>
+                  <span className="cw"><b>{ch.w} W</b><i className={hwBadge(ch) === "C52 68–88 MHz" ? "" : "warn"}>{hwBadge(ch)}</i></span>
+                  <span className="cs">{a1 ? (tx ? "SÄNDER" : rx ? "RX" : s.scan ? "SCAN" : "VALD") : ""}</span>
+                </button>
+              );
+            })}
+            {list.length === 0 ? <div className="note">Inga kanaler matchar sökningen.</div> : null}
+          </div>
+        </div>
+
+        <div className="rvcol rvright">
+          <div className={"card pn anropc" + sh("anrop")}>
+            <div className="ct">Anrop · {s.tone}</div>
+            <div className="row tonehead">
+              <div className="seg2">
+                <button className={s.tone === "5-ton" ? "on" : ""} disabled={dlock} onClick={() => act({ type: "tone", m: "5-ton", ts: Date.now() })}>CCIR 5-ton</button>
+                <button className={s.tone === "DTMF" ? "on" : ""} disabled={dlock} onClick={() => act({ type: "tone", m: "DTMF", ts: Date.now() })}>DTMF</button>
+              </div>
             </div>
-            <div className={"gnote" + (noteGrp === "MA" || noteGrp === "AM" ? " warn" : "")}>{GNOTE[noteGrp]}</div>
-            <div className="clist">
-              {list.map(({ ch, i }) => {
-                const a1 = i === s.ch; const busy = a1 && rx;
-                return (
-                  <button key={ch.code + i} className={"ci" + (a1 ? " active" : "") + (busy ? " busy" : "")} disabled={dlock} onClick={() => act({ type: "ch", i, ts: Date.now() })}>
-                    <span className="cc">{ch.code}</span>
-                    <span className="cn"><b>{ch.name}</b><em>{freqTxt(ch)}{ch.note ? " · " + ch.note : ""}</em></span>
-                    <span className="cw">{ch.w} W</span>
-                    <span className="cs">{a1 ? (tx ? "SÄNDER" : rx ? "RX" : s.scan ? "SCAN" : "VALD") : ""}</span>
-                  </button>
-                );
-              })}
-              {list.length === 0 ? <div className="note">Inga kanaler matchar sökningen.</div> : null}
+            <div className="dialbox">{s.dial === "" ? <span className="ph">{s.tone === "5-ton" ? "Upp till 5 siffror" : "DTMF-tecken"}</span> : s.dial}</div>
+            <div className="tgrid">{TONEKEYS.map(toneKey)}</div>
+            <div className="row" style={{ marginTop: 8, gap: 6 }}>
+              <button className="btn ghost" disabled={dlock} onClick={() => act({ type: "dialBack" })}>⌫</button>
+              <button className="btn ghost" disabled={dlock} onClick={() => act({ type: "dialClear" })}>Rensa</button>
+              <button className="btn solid" disabled={dlock || s.dial === "" || s.callLeft > 0} onClick={() => x.pressKey("Al")}>Ring upp</button>
             </div>
+          </div>
+          <div className={"card pn logc" + sh("logg")}>
+            <div className="ct loghead"><span>Aktivitetslogg</span><button className="lnk" onClick={() => act({ type: "logClear" })}>Rensa</button></div>
+            <div className="log" role="log" aria-live="polite">
+              {s.log.map((e) => (<div key={e.id} className={"le " + e.k}><time>{e.t}</time><i /><span>{e.m}</span></div>))}
+              {s.log.length === 0 ? <div className="note">Loggen är tom.</div> : null}
+            </div>
+          </div>
+          <div className={"netstrip pn" + sh("logg")}>
+            <div className="nt"><i className="nd ok" /><b>Raspberry Pi</b><span>simulerad · uppkopplad</span></div>
+            <div className="nt"><i className={"nd" + (s.on ? " ok" : "")} /><b>Comline (USB)</b><span>{s.on ? "simulerad · radion svarar" : "radion är avstängd"}</span></div>
+            <div className="nt"><i className="nd ok" /><b>WebRTC-ljud</b><span>{s.lat} ms · simulerat</span></div>
+            <div className="nt"><i className="nd ok" /><b>Säker tunnel</b><span>simulerad</span></div>
           </div>
         </div>
       </div>
@@ -1125,36 +1169,10 @@ function RvView({ x, q, setQ, grp, setGrp, pttMode, setPttMode, tonePanel, setTo
       <div className="tabs" role="tablist">
         {TABS.map((t) => (<button key={t.id} role="tab" aria-selected={tab === t.id} className={"tb" + (tab === t.id ? " on" : "")} onClick={() => setTab(t.id)}>{t.label}</button>))}
       </div>
-
-      <div className="mg bt">
-        <div className={"card pn" + sh("anrop") + (tonePanel ? "" : " dhide")}>
-          <div className="ct">Anrop · {s.tone}</div>
-          <div className="row tonehead">
-            <div className="seg2">
-              <button className={s.tone === "5-ton" ? "on" : ""} disabled={dlock} onClick={() => act({ type: "tone", m: "5-ton", ts: Date.now() })}>CCIR 5-ton</button>
-              <button className={s.tone === "DTMF" ? "on" : ""} disabled={dlock} onClick={() => act({ type: "tone", m: "DTMF", ts: Date.now() })}>DTMF</button>
-            </div>
-            <div className="dialbox">{s.dial === "" ? <span style={{ opacity: 0.45, letterSpacing: 0, fontSize: 14 }}>{s.tone === "5-ton" ? "Upp till 5 siffror" : "DTMF-tecken"}</span> : s.dial}</div>
-          </div>
-          <div className="tgrid">{TONEKEYS.map(toneKey)}</div>
-          <div className="row" style={{ marginTop: 8, gap: 8 }}>
-            <button className="btn ghost" disabled={dlock} onClick={() => act({ type: "dialBack" })}>⌫</button>
-            <button className="btn ghost" disabled={dlock} onClick={() => act({ type: "dialClear" })}>Rensa</button>
-            <button className="btn solid" disabled={dlock || s.dial === "" || s.callLeft > 0} onClick={() => x.pressKey("Al")}>Skicka anrop</button>
-          </div>
-        </div>
-        <div className={"card pn" + sh("logg")}>
-          <div className="ct">Aktivitetslogg</div>
-          <div className="log" role="log" aria-live="polite">
-            {s.log.map((e) => (<div key={e.id} className={"le " + e.k}><time>{e.t}</time><i /><span>{e.m}</span></div>))}
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
 
-/* ───────── Stilar ───────── */
 const CSS = [
   "@import url('https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,700;1,800&family=Barlow+Condensed:ital,wght@0,600;0,700;1,700&display=swap');",
   ".rv *{box-sizing:border-box}",
@@ -1546,6 +1564,110 @@ const CSS = [
   ".hjhint{font-size:12px;line-height:1.3;color:#aeb4bc;text-align:center;max-width:560px}",
   "@media (max-width:700px){.hj{padding:22px 6px 6px;gap:0}.hjbody{height:100%;min-height:0;max-width:calc(100% - 22px);margin-left:20px;aspect-ratio:0.54/1}.hjhint{display:none}.sideptt{left:-20px;width:22px}.sideptt span{font-size:9px}.hj .mlcd{flex-basis:21%}}",
   "@media (min-width:701px) and (max-height:700px){.hjhint{display:none}.hjbody{height:calc(100vh - 235px)}.hj{padding-top:26px}}",
+  /* ===== Radioverket: ljus konsol, skottsäker mot mörkt värdtema ===== */
+  ".rv{color-scheme:light}",
+  ".rv.m{background:#F4F1E8;color:#0B1F3A;color-scheme:light}",
+  ".rv.m .modern,.rv.m .modern *{color-scheme:light}",
+  ".rv.m button,.rv.m input{color-scheme:light;font-family:inherit}",
+  "@media (min-width:701px){",
+  ".rv.m{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;min-height:0}",
+  ".rv.m .head,.rv.m .tools{flex:none}",
+  ".rv.m .tools{padding:8px 18px 4px}",
+  ".rv.m .foot2{display:none}",
+  ".rv.m .modern{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:10px 18px 12px;max-width:1360px;width:100%;margin:0 auto;color:#0B1F3A;background:#F4F1E8}",
+  ".rv.m .hero{flex:none;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:6px 22px;align-items:center;background:#0B1F3A;color:#FFFFFF;border-radius:14px;padding:10px 20px 8px;border-left:8px solid #FFD100}",
+  ".rv.m .hcode{font-size:64px;color:#FFD100}",
+  ".rv.m .hname{font-size:19px;color:#FFFFFF}",
+  ".rv.m .hfreq{font-size:26px;color:#D6E9F8;margin-top:2px}.rv.m .hfreq small{font-size:13px;color:#D6E9F8}",
+  ".rv.m .hstat{font-size:20px;color:#FFFFFF;display:flex;align-items:center;gap:10px}",
+  ".rv.m .hr{gap:6px}",
+  ".rv.m .rvgrid{flex:1;min-height:0;display:grid;grid-template-columns:280px minmax(0,1fr) 310px;gap:12px}",
+  ".rv.m .rvcol{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}",
+  ".rv.m .card{background:#FFFFFF;color:#0B1F3A;border:1px solid #D5D0C3;border-radius:14px;padding:12px 14px;box-shadow:0 1px 2px rgba(11,31,58,.06),0 4px 14px rgba(11,31,58,.05);min-width:0}",
+  ".rv.m .snabb{flex:1;min-height:0;overflow:auto}",
+  ".rv.m .rvmid{display:flex;flex-direction:column;min-height:0;overflow:hidden}",
+  ".rv.m .clist{flex:1;min-height:0;max-height:none;overflow:auto}",
+  ".rv.m .rvright .anropc{flex:none}",
+  ".rv.m .rvright .logc{flex:1;min-height:0;display:flex;flex-direction:column}",
+  ".rv.m .log{flex:1;min-height:0;max-height:none;overflow:auto;color:#0B1F3A;background:#FFFFFF}",
+  ".rv.m .netstrip{display:none}",
+  ".rv.m .tabs{display:none}",
+  "}",
+  ".rv.m .hbadges{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}",
+  ".rv.m .hb{font-size:11.5px;font-weight:700;letter-spacing:.04em;padding:2px 8px;border-radius:999px;background:#1B3358;color:#FFFFFF;border:1px solid #3A5480}",
+  ".rv.m .hb.ok{background:#1E5B3A;border-color:#2FB36B;color:#FFFFFF}.rv.m .hb.warn{background:#E8731C;border-color:#E8731C;color:#FFFFFF}",
+  ".rv.m .sd{width:11px;height:11px;border-radius:50%;background:#8FA3BC;display:inline-block}.rv.m .sd.tx{background:#FF5A4D;box-shadow:0 0 8px #FF5A4D}.rv.m .sd.rx{background:#2FB36B;box-shadow:0 0 8px #2FB36B}",
+  ".rv.m .chip{color:#D6E9F8;border-color:#4A6285;background:transparent}",
+  ".rv.m .chip.on{color:#0B1F3A;background:#FFD100;border-color:#FFD100}.rv.m .chip.rx{color:#FFFFFF;background:#2FB36B;border-color:#2FB36B}.rv.m .chip.tx{color:#FFFFFF;background:#E5322D;border-color:#E5322D}.rv.m .chip.warn{color:#FFFFFF;background:#E8731C;border-color:#E8731C}",
+  ".rv.m .sysline{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 18px;border-top:1px solid #2A4368;padding-top:6px;margin-top:2px;font-size:12.5px;color:#FFFFFF}",
+  ".rv.m .sy{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#FFFFFF}.rv.m .sy em{font-style:normal;font-weight:500;color:#B9C8DA}",
+  ".rv.m .sy .nd{width:8px;height:8px;border-radius:50%;background:#6B7C93;display:inline-block}.rv.m .sy .nd.ok{background:#3DDC84}",
+  ".rv.m .ct{color:#0069B4}",
+  ".rv.m .ct .sm{color:#46566B}",
+  ".rv.m .bigptt{background:#E8731C;color:#FFFFFF;box-shadow:0 5px 0 #9a4a0f;min-height:96px}",
+  ".rv.m .bigptt .bp1,.rv.m .bigptt .bp2{color:#FFFFFF}",
+  ".rv.m .bigptt:active:not(:disabled),.rv.m .bigptt.tx{background:#C62828;color:#FFFFFF}",
+  ".rv.m .pttmode{margin-top:10px}",
+  ".rv.m .seg2{border:1px solid #C8C3B4;background:#FFFFFF;border-radius:9px}",
+  ".rv.m .seg2.full{display:flex;width:100%}.rv.m .seg2.full button{flex:1}",
+  ".rv.m .seg2 button{background:#FFFFFF;color:#0B1F3A;border:0}.rv.m .seg2 button+button{border-left:1px solid #C8C3B4}",
+  ".rv.m .seg2 button:hover:not(:disabled){background:#E5E9F0}",
+  ".rv.m .seg2 button.on{background:#0069B4;color:#FFFFFF}",
+  ".rv.m .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}",
+  ".rv.m .tile{background:#F1EFE8;color:#0B1F3A;border:1px solid #C8C3B4;border-radius:10px;min-height:54px}",
+  ".rv.m .tile .tl{color:#46566B}.rv.m .tile .tv{color:#0B1F3A}",
+  ".rv.m .tile:hover:not(:disabled){background:#E5E9F0;border-color:#0069B4}",
+  ".rv.m .tile.on{background:#EBF4FC;border-color:#0069B4}.rv.m .tile.on .tv{color:#0069B4}",
+  ".rv.m .lbl{color:#0B1F3A}.rv.m .vnum{color:#0B1F3A;font-size:16px}",
+  ".rv.m .rng{accent-color:#0069B4;background:transparent}",
+  ".rv.m .note{background:#FFF6D6;border:1px solid #E6CF6A;color:#0B1F3A}",
+  ".rv.m .srch{background:#FFFFFF;color:#0B1F3A;border:1px solid #C8C3B4}",
+  ".rv.m .srch::placeholder{color:#46566B;opacity:1}",
+  ".rv.m .gc{background:#FFFFFF;color:#0B1F3A;border:1px solid #C8C3B4}",
+  ".rv.m .gc:hover{background:#E5E9F0}",
+  ".rv.m .gc.on{background:#0069B4;border-color:#0069B4;color:#FFFFFF}",
+  ".rv.m .gnote{background:#EDF4FB;border:1px solid #CFE0F0;border-left:4px solid #0069B4;color:#0B1F3A}",
+  ".rv.m .gnote.warn{background:#EDF4FB;border-color:#CFE0F0;border-left-color:#E8731C;color:#0B1F3A}",
+  ".rv.m .clist{background:#FFFFFF}",
+  ".rv.m .ci{background:#FFFFFF;color:#0B1F3A;border:1px solid #E3DFD3;grid-template-columns:52px minmax(0,1fr) auto 52px}",
+  ".rv.m .ci:hover:not(:disabled){background:#F4F7FB;border-color:#0069B4}",
+  ".rv.m .ci .cc{color:#0069B4}",
+  ".rv.m .ci .cn b{color:#0B1F3A}.rv.m .ci .cn em{color:#46566B;opacity:1}",
+  ".rv.m .ci .cw{display:flex;flex-direction:column;align-items:flex-end;gap:2px;opacity:1}.rv.m .ci .cw b{font-size:13px;color:#0B1F3A}.rv.m .ci .cw i{font-style:normal;font-size:10.5px;font-weight:700;color:#1E5B3A;white-space:nowrap}.rv.m .ci .cw i.warn{color:#A3470B}",
+  ".rv.m .ci .cs{color:#46566B}",
+  ".rv.m .ci.active{background:#0B1F3A;color:#FFFFFF;border-color:#0B1F3A}.rv.m .ci.active .cc{color:#F7C922}.rv.m .ci.active .cn b{color:#FFFFFF}.rv.m .ci.active .cn em{color:#D6E9F8}.rv.m .ci.active .cw b{color:#FFFFFF}.rv.m .ci.active .cw i{color:#9FE3B8}.rv.m .ci.active .cw i.warn{color:#FFC08A}.rv.m .ci.active .cs{color:#F7C922}",
+  ".rv.m .ci.busy{background:#0069B4;border-color:#2FB36B;color:#FFFFFF}.rv.m .ci.busy .cn b,.rv.m .ci.busy .cc{color:#FFFFFF}",
+  ".rv.m .dialbox{background:#0B1F3A;color:#FFD100;margin-bottom:8px;min-height:42px}",
+  ".rv.m .dialbox .ph{color:#B9C8DA;letter-spacing:0;font-size:14px;font-weight:600}",
+  ".rv.m .tk{background:#FFFFFF;color:#0B1F3A;border:1px solid #C8C3B4;height:36px;font-size:18px}",
+  ".rv.m .tk:hover:not(:disabled){background:#E5E9F0}.rv.m .tk:active:not(:disabled){background:#FFD100;color:#0B1F3A}",
+  ".rv.m .btn{border:1px solid #C8C3B4}.rv.m .btn.ghost{background:#FFFFFF;color:#0B1F3A}.rv.m .btn.ghost:hover:not(:disabled){background:#E5E9F0}",
+  ".rv.m .btn.solid{background:#0069B4;border-color:#0069B4;color:#FFFFFF}",
+  ".rv.m .loghead{display:flex;justify-content:space-between;align-items:center}",
+  ".rv.m .lnk{border:1px solid #C8C3B4;background:#FFFFFF;color:#0B1F3A;border-radius:8px;font-size:12px;font-weight:700;padding:3px 9px}.rv.m .lnk:hover{background:#E5E9F0}",
+  ".rv.m .le{color:#0B1F3A;background:transparent}.rv.m .le time{color:#46566B;opacity:1}",
+  ".rv.m .nt{background:#FFFFFF;color:#0B1F3A;border:1px solid #D5D0C3}.rv.m .nt span{color:#46566B;opacity:1}",
+  ".rv.m .tb{background:#FFFFFF;color:#0B1F3A;border:1px solid #C8C3B4}.rv.m .tb.on{background:#0B1F3A;color:#FFD100;border-color:#0B1F3A}",
+  "@media (min-width:701px) and (max-width:1099px){.rv.m .rvgrid{grid-template-columns:250px minmax(0,1fr)}.rv.m .rvright{display:none}}",
+  "@media (max-width:700px){",
+  ".rv.m .modern{background:#F4F1E8;color:#0B1F3A}",
+  ".rv.m .rvgrid,.rv.m .rvcol{display:contents}",
+  ".rv.m .sysline{display:none}",
+  ".rv.m .hbadges{display:none}",
+  ".rv.m .rvleft .pttc{order:2}",
+  ".rv.m .pttmode{display:none}",
+  ".rv.m .card{background:#FFFFFF;color:#0B1F3A}",
+  ".rv.m .pttc{background:transparent;border:0}",
+  ".rv.m .bigptt{min-height:56px}",
+  ".rv.m .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}",
+  ".rv.m .ci{grid-template-columns:42px minmax(0,1fr) auto}",
+  ".rv.m .ci .cw i{display:none}",
+  ".rv.m .logc{display:none}.rv.m .logc.show{display:flex;flex-direction:column}",
+  ".rv.m .netstrip.pn{display:none}.rv.m .netstrip.pn.show{display:grid}",
+  "}",
+  "@media (min-width:701px){.rv.m .bigptt{min-height:70px}.rv.m .bigptt .bp1{font-size:30px}.rv.m .bigptt .bp2{font-size:12px}.rv.m .pttc{padding:10px 12px}.rv.m .pttmode{margin-top:8px}.rv.m .snabb{padding:10px 12px;overflow:hidden}.rv.m .snabb .ct,.rv.m .pttc .ct{margin-bottom:6px}.rv.m .tile{min-height:42px;padding:5px 8px 5px 24px}.rv.m .tile .td{top:9px}.rv.m .tile .tl{font-size:12px}.rv.m .tile .tv{font-size:15px}.rv.m .tiles{gap:6px}.rv.m .seg2 button{padding:6px 12px;font-size:14px}.rv.m .rvleft .row{margin-top:7px!important}}",
+  "@media (min-width:701px) and (max-height:740px){.rv.m .hcode{font-size:52px}.rv.m .hero{padding:6px 18px 6px}}",
+  "@media (min-width:701px){.rv.m .rvleft .row{flex-wrap:nowrap}.rv.m .rvleft .rng{min-width:0}.rv.m .rvleft .vnum{min-width:40px}}",
 ].join("\n");
 
 /* ───────── App ───────── */
