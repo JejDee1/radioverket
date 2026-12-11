@@ -1,0 +1,4 @@
+/* Sidramen. Själva panelens stilar ligger i src/app.tsx (CSS-konstanten) och följer med i app.js. */
+html,body{margin:0;padding:0;background:#0B1F3A;overscroll-behavior:none}
+#root{min-height:100dvh}
+@media (max-width:700px){html,body{height:100dvh;overflow:hidden}}
