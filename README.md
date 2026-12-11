@@ -46,6 +46,8 @@ Allt ljud syntetiseras i webbläsaren (Web Audio API), på som standard, med kna
 * **Enligt standard/manual:** CCIR 5-ton vid anrop – 0 = 1981, 1 = 1124, 2 = 1197, 3 = 1275, 4 = 1358, 5 = 1446, 6 = 1540, 7 = 1640, 8 = 1747, 9 = 1860 Hz, upprepad siffra ersätts av repeteringston R = 2110 Hz, 70 ms per ton. DTMF-tabellen (697–941 / 1209–1633 Hz) under sändning. 1750 Hz tonstöt för repeateröppning.
 * **Syntetiserat efter NIROS-signalkategorierna** (NIRPL-manualen har bara cue-namnen Key, Ill, Err, Ok, Att, Init, men inga frekvenser, så Hz-värdena är en realistisk efterbildning och inte uppmätta ur en riktig Aurora): kort knappipp, högre bekräftelsepip (↵/meny/kanalval), dubbelt lågt felpip (ogiltig tangent/kanal, låst, TX när radion är av eller låst), startsignal, avstängningssignal, mjukt PTT-knäpp, tvåtonig ringsignal vid inkommande anrop och kort FM-brusavslut efter mottagning.
 
+* **Uppringningston i easter egget:** vid 16 × * + Enter spelas först Aurora-uppringningstonen assets/aurora-ringback.mp3 (ca 1,4 s, två CCIR-toner 1124 Hz och 1358 Hz med paus, komradiofiltrerad). När den är slut (onended) startar den filtrerade ljudfilen assets/easter-egg.mp3 direkt efter, utan överlappning. Båda spelas via Web Audio och finns även inbäddade som base64 (AURORA_RINGBACK_AUDIO_DATA och EASTER_EGG_AUDIO_DATA) som reserv. Om ljudet stängs av eller radion stängs av medan uppringningstonen spelar, stoppas allt och ljudfilen startar inte efteråt. Vanlig uppringning påverkas inte.
+
 ## Tangenter (Handjagare och Mobilstation)
 
 * Siffror 0–9: kanalnummer (1–2 siffror + ↵ väljer kanal i aktuell grupp) eller anropsnummer (3+ siffror + ↵ skickar anrop). **M** rensar inmatningen, annars öppnar/stegar den menyn.
