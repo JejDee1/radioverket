@@ -144,7 +144,8 @@ const GNOTE: Record<Grp, string> = {
   MA: "Marin VHF 156–162 MHz kräver C54/TRX3001 C-hårdvara (146–174 MHz). C52 med TRX3001 B täcker 68–88 MHz, så de här kanalerna är bara simulerade. Kanal 70, 87B, 88B (DSC/AIS) och ASM 2027/2028 ingår inte. Sändning kräver tillstånd och behörigt certifikat.",
 };
 const WHO = ["Centralen", "Lastbil 7", "Åkeri 14", "Hamnen", "Bil 22", "Lagret"];
-const MENU = ["UTEFFEKT", "CTCSS", "BRUSSPÄRR", "ANROPSTYP"];
+const MENU = ["UTEFFEKT", "CTCSS", "BRUSSPÄRR", "ANROPSTYP", "GRUPP", "1750 HZ"];
+const GRP_ORDER: Grp[] = ["K25", "K5", "AK", "AM", "MA", "RP"];
 function fmtMhz(m: number): string {
   let t = m.toFixed(5);
   while (t.charAt(t.length - 1) === "0" && t.length - t.indexOf(".") - 1 > 3) t = t.slice(0, -1);
@@ -195,6 +196,22 @@ function digitOk(mode: ToneMode, dial: string, k: string): boolean {
   return DIGITS_DTMF.indexOf(k) >= 0 && dial.length < 16;
 }
 
+function findCh(n: string, cur: number): number {
+  if (n.length === 0 || n.length > 2) return -1;
+  const list = GROUP_IDX[CHANNELS[cur].g];
+  for (const i of list) { const dg = CHANNELS[i].code.replace(/\D/g, ""); if (dg !== "" && Number(dg) === Number(n)) return i; }
+  return -1;
+}
+function grpLabel(i: number): string { const g = GROUPS.find((x) => x.id === CHANNELS[i].g); return g ? g.label : ""; }
+function menuVal(s: S): string {
+  if (s.menu === 0) return effPw(s) + " W";
+  if (s.menu === 1) return s.ctcss ? "PÅ" : "AV";
+  if (s.menu === 2) return s.sq ? "ÖPPEN" : "STÄNGD";
+  if (s.menu === 3) return s.tone;
+  if (s.menu === 4) return grpLabel(s.ch).toUpperCase();
+  return "↵ SÄND";
+}
+
 type Action =
   | { type: "power"; ts: number } | { type: "ch"; i: number; ts: number } | { type: "chStep"; d: number; ts: number }
   | { type: "vol"; v: number } | { type: "sq"; ts: number } | { type: "scan"; ts: number }
@@ -204,10 +221,10 @@ type Action =
   | { type: "tone"; m: ToneMode; ts: number } | { type: "call"; ts: number }
   | { type: "incoming"; ch: number; who: string; ms: number; ts: number }
   | { type: "menuNext" } | { type: "menuMove"; d: number } | { type: "menuChange"; ts: number }
-  | { type: "mute" }
+  | { type: "mute" } | { type: "toneburst"; ts: number } | { type: "chNum"; n: string; ts: number }
   | { type: "tick"; dt: number; ts: number; r1: number; r2: number };
 
-const LOCKED = ["ch", "chStep", "vol", "sq", "scan", "pw", "ctcss", "digit", "dialBack", "dialClear", "tone", "call", "menuNext", "menuMove", "menuChange"];
+const LOCKED = ["ch", "chStep", "vol", "sq", "scan", "pw", "ctcss", "digit", "dialBack", "dialClear", "tone", "call", "menuNext", "menuMove", "menuChange", "pttDown", "toneburst", "chNum"];
 const ALWAYS = ["power", "mute", "tick", "lock"];
 
 function init(): S {
@@ -271,19 +288,33 @@ function reduce(s: S, a: Action): S {
       return withLog(s, a.ts, "tone", "Anropstyp: " + a.m, { tone: a.m, dial: "" });
     case "call":
       if (s.dial.length === 0 || s.callLeft > 0) return s;
-      return withLog(s, a.ts, "tone", s.tone + "-anrop " + s.dial + " skickas på " + CHANNELS[s.ch].short, { callSeq: s.dial, callLeft: s.dial.length * 160 + 600, txMs: s.ptt ? s.txMs : 0 });
+      return withLog(s, a.ts, "tone", s.tone + "-anrop " + s.dial + " skickas på " + CHANNELS[s.ch].short, { callSeq: s.dial, dial: "", callLeft: s.dial.length * (s.tone === "5-ton" ? 70 : 100) + 300, txMs: s.ptt ? s.txMs : 0 });
     case "incoming":
       return withLog(s, a.ts, "rx", "Simulerad signal från " + a.who + " på " + CHANNELS[a.ch].short, { inc: { ch: a.ch, who: a.who, left: a.ms, total: a.ms }, hang: 0 });
     case "menuNext":
-      return { ...s, menu: s.menu === null ? 0 : s.menu >= 3 ? null : s.menu + 1 };
+      return { ...s, menu: s.menu === null ? 0 : s.menu >= MENU.length - 1 ? null : s.menu + 1 };
     case "menuMove":
-      return s.menu === null ? s : { ...s, menu: (s.menu + a.d + 4) % 4 };
+      return s.menu === null ? s : { ...s, menu: (s.menu + a.d + MENU.length) % MENU.length };
     case "menuChange": {
       if (s.menu === null) return s;
       if (s.menu === 0) return reduce(s, { type: "pw", ts: a.ts });
       if (s.menu === 1) return reduce(s, { type: "ctcss", ts: a.ts });
       if (s.menu === 2) return reduce(s, { type: "sq", ts: a.ts });
+      if (s.menu === 4) {
+        const g = GRP_ORDER[(GRP_ORDER.indexOf(CHANNELS[s.ch].g) + 1) % GRP_ORDER.length];
+        return { ...reduce(s, { type: "ch", i: GROUP_IDX[g][0], ts: a.ts }), menu: s.menu };
+      }
+      if (s.menu === 5) return reduce(s, { type: "toneburst", ts: a.ts });
       return reduce(s, { type: "tone", m: s.tone === "5-ton" ? "DTMF" : "5-ton", ts: a.ts });
+    }
+    case "toneburst":
+      if (s.ptt || s.callLeft > 0) return s;
+      return withLog(s, a.ts, "tone", "1750 Hz tonstöt (repeateröppning) skickas på " + CHANNELS[s.ch].short, { callSeq: "1750 Hz", callLeft: 600, txMs: 0 });
+    case "chNum": {
+      const i = findCh(a.n, s.ch);
+      if (i < 0) return withLog(s, a.ts, "sys", "Kanal " + a.n + " finns inte i gruppen " + grpLabel(s.ch), { dial: "" });
+      const w = hwWarn(s, a.ts, i);
+      return withLog(w, a.ts, "sys", (s.scan ? "Scan av · " : "") + chDesc(i) + " vald (direktval " + a.n + ")", { ch: i, scan: false, menu: null, dial: "" });
     }
     case "mute":
       return { ...s, snd: !s.snd };
@@ -387,6 +418,29 @@ function toneFreqs(mode: ToneMode, k: string): number[] {
   for (let r = 0; r < 4; r++) { const c = DT_KEYS[r].indexOf(k); if (c >= 0) return [DT_ROWS[r], DT_COLS[c]]; }
   return [];
 }
+
+const R_TONE = 2110;
+function ccirSeq(d: string): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < d.length; i++) out.push(i > 0 && d.charAt(i - 1) === d.charAt(i) ? R_TONE : (CCIR[d.charAt(i)] || 0));
+  return out;
+}
+const sfx = {
+  key: () => beep([2000], 24, 0.05, "square", 0),
+  ok: () => { beep([1700], 42, 0.05, "square", 0); beep([2550], 95, 0.05, "square", 0.06); },
+  err: () => { beep([330], 95, 0.075, "square", 0); beep([330], 95, 0.075, "square", 0.16); },
+  init: () => { beep([880], 90, 0.06, "square", 0); beep([1320], 90, 0.06, "square", 0.1); beep([1760], 160, 0.06, "square", 0.2); },
+  off: () => { beep([1760], 80, 0.06, "square", 0); beep([1175], 80, 0.06, "square", 0.09); beep([784], 150, 0.06, "square", 0.18); },
+  pttOn: () => { burst(14, 0.2); beep([760], 45, 0.035, "sine", 0.01); },
+  pttOff: () => { burst(10, 0.15); beep([1050], 45, 0.035, "sine", 0.005); },
+  ring: () => { for (let i = 0; i < 3; i++) { beep([880], 170, 0.06, "sine", 0.15 + i * 0.4); beep([1175], 170, 0.06, "sine", 0.35 + i * 0.4); } },
+  t1750: () => beep([1750], 500, 0.06, "sine", 0),
+  call: (mode: ToneMode, dial: string) => {
+    if (mode === "5-ton") ccirSeq(dial).forEach((f, i) => { if (f) beep([f], 70, 0.06, "sine", i * 0.07); });
+    else for (let i = 0; i < dial.length; i++) { const f = toneFreqs("DTMF", dial.charAt(i)); if (f.length) beep(f, 70, 0.05, "sine", i * 0.1); }
+  },
+};
+const DT_OF: Record<string, string> = { Pu: "A", Pd: "B", Sq: "C", X: "D", T1: "A", T2: "B", Hs: "#", Ent: "*", E: "*", F: "#" };
 
 /* ───────── Gemensamma byggstenar ───────── */
 type View = "mobil" | "hand" | "rv";
@@ -580,16 +634,16 @@ function HandView({ x }: { x: Ctx }) {
           <div className="hkeys">
             {key("↑", "A", "bl", () => pressKey("Pu"), "Upp / A – kanal upp")}
             {key("↓", "B", "bl", () => pressKey("Pd"), "Ner / B – kanal ner")}
-            {key("←", "C", "bl", () => pressKey("Sw"), "Vänster / C – brusspärr", s.sq)}
+            {key("←", "C", "bl", () => pressKey("Sq"), "Vänster / C – brusspärr", s.sq)}
             {key("→", "D", "bl", () => pressKey("X"), "Höger / D – tangentlås", s.lock)}
             {key("1", "", "tq", () => pressKey("1"), "Tangent 1")}
             {key("2", "", "tq", () => pressKey("2"), "Tangent 2")}
             {key("3", "", "tq", () => pressKey("3"), "Tangent 3")}
-            <button className={"hk2 bl" + (s.sq ? " on" : "")} onClick={() => pressKey("Sw")} title="Högtalare / # – brusspärr" aria-label="Högtalare"><MIcon k="spk" /><small>#</small></button>
+            <button className={"hk2 bl" + (s.sq ? " on" : "")} onClick={() => pressKey("Hs")} title="Högtalare / # – brusspärr (under sändning: DTMF #)" aria-label="Högtalare"><MIcon k="spk" /><small>#</small></button>
             {key("4", "", "tq", () => pressKey("4"), "Tangent 4")}
             {key("5", "", "tq", () => pressKey("5"), "Tangent 5")}
             {key("6", "", "tq", () => pressKey("6"), "Tangent 6")}
-            <button className="hk2 bl" onClick={() => pressKey(s.dial ? "Al" : "M")} title="Enter / * – skicka anrop" aria-label="Enter"><MIcon k="enter" /><small>*</small></button>
+            <button className="hk2 bl" onClick={() => pressKey("Ent")} title="Enter / * – välj kanalnummer (1–2 siffror), skicka anrop (3+ siffror) eller bekräfta i menyn" aria-label="Enter"><MIcon k="enter" /><small>*</small></button>
             {key("7", "", "tq", () => pressKey("7"), "Tangent 7")}
             {key("8", "", "tq", () => pressKey("8"), "Tangent 8")}
             {key("9", "", "tq", () => pressKey("9"), "Tangent 9")}
@@ -601,7 +655,7 @@ function HandView({ x }: { x: Ctx }) {
           </div>
         </div>
       </div>
-      <div className="hjhint">Sänd: håll <b>SÄND · PTT</b> på vänster sida eller <b>Mellanslag</b> · toppen: ratten ändrar volym, mushjul byter kanal</div>
+      <div className="hjhint">Sänd: håll <b>SÄND · PTT</b> på vänster sida eller <b>Mellanslag</b> · skriv kanalnummer + <b>↵</b> · M = meny (rensar inmatning) · ratten: klick = volym, mushjul = kanal</div>
     </div>
   );
 }
@@ -632,34 +686,35 @@ function MIcon(p: { k: "scan" | "spk" | "horn" | "car" | "hand" | "power" | "ent
 function MobLcd({ s }: { s: S }) {
   const c = CHANNELS[s.ch]; const tx = isTx(s); const rx = isRx(s);
   const shown = c.g === "RP" ? c.rx : c.mhz;
-  let info = c.short;
-  if (s.menu !== null) info = MENU[s.menu];
-  else if (s.lock) info = "LÅS";
-  else if (tx) info = "TX " + fmtTimer(s.txMs);
-  else if (rx && s.inc) info = s.inc.who.toUpperCase();
-  else if (s.dial) info = s.dial;
+  const w = effPw(s);
+  let info = c.short + (c.g === "RP" ? " · UTANFÖR 68–88" : "");
+  if (s.menu !== null) info = "MENY " + (s.menu + 1) + "/" + MENU.length + " " + MENU[s.menu] + ": " + menuVal(s);
+  else if (s.lock) info = "TANGENTLÅS";
+  else if (tx) info = "SÄNDER " + (s.callLeft > 0 && !s.ptt ? s.callSeq : fmtTimer(s.txMs));
+  else if (s.dial) info = (s.dial.length <= 2 ? "KAN " : "ANROP ") + s.dial + "_";
+  else if (rx && s.inc) info = "RX " + s.inc.who.toUpperCase();
   const bars: JSX.Element[] = [];
-  for (let i = 1; i <= 8; i++) bars.push(<i key={i} className={i / 8 <= s.lvl + 0.001 ? "on" : ""} style={{ height: 3 + i * 1.6 }} />);
+  for (let i = 1; i <= 8; i++) bars.push(<i key={i} className={i / 8 <= s.lvl + 0.001 ? "on" : ""} style={{ height: (3 + i * 1.6) + "px" }} />);
   return (
-    <div className={"mlcd" + (s.on ? " lit" : "")} aria-live="polite">
+    <div className={"mlcd" + (s.on ? " lit" : "")} aria-live="polite" aria-label={s.on ? "Display: kanal " + c.code + " " + fmtMhz(shown) + " MHz. " + info : "Display av"}>
       <div className="mlcd-in" style={{ opacity: s.on ? 1 : 0 }}>
         <div className="mlcd-top">
-          <b className={effPw(s) === 25 ? "" : "dim"}>H</b>
-          <span className={"ic" + (s.scan ? " blink" : s.sq ? "" : "")}><MIcon k="scan" /></span>
+          <b className={w === 25 ? "" : "dim"}>H</b>
+          <span className={"ic" + (s.scan ? " blink" : "")}><MIcon k="scan" /></span>
           <span className={"ic" + (rx || s.sq ? "" : " dim")}><MIcon k="spk" /></span>
           <span className={"ic" + (s.callLeft > 0 ? "" : " dim")}><MIcon k="horn" /></span>
-          <span className="st">{tx ? "TX" : rx ? "RX" : ""}{s.ctcss ? " CTCSS" : ""}{s.lock ? " LÅS" : ""}</span>
+          <span className="st">{tx ? "TX" : rx ? "RX" : ""}{s.ctcss ? " CT" : ""}{s.lock ? " LÅS" : ""}</span>
           <span className="bars">{bars}</span>
         </div>
         <div className="mlcd-mid">
           <span className="mcode"><u>{c.code}</u></span>
           <span className="mfreq">{fmtMhz(shown)}</span>
-          <span className="minfo">{info}</span>
         </div>
+        <div className="mlcd-info">{info}</div>
         <div className="mlcd-bot">
-          <span className="mb">KAN</span>
+          <span className={"mb" + (s.dial !== "" && s.dial.length <= 2 ? " on" : "")}>KAN</span>
           <span className={"mb" + (s.scan ? " on" : "")}>SCAN</span>
-          <span className="mb">HML</span>
+          <span className="mb hml"><i className={w === 25 ? "on" : ""}>H</i><i className={w === 5 ? "on" : ""}>M</i><i className={w === 1 ? "on" : ""}>L</i></span>
           <span className="sp" />
           <span className={"ic" + (s.on ? "" : " dim")}><MIcon k="car" /></span>
           <span className={"ic" + (s.on ? "" : " dim")}><MIcon k="hand" /></span>
@@ -695,7 +750,7 @@ function MobilView({ x }: { x: Ctx }) {
             <div className="abcd">
               <button className="ov" onClick={() => pressKey("T1")} title="A – uteffekt">A</button>
               <button className={"ov" + (s.ctcss ? " on" : "")} onClick={() => pressKey("T2")} title="B – CTCSS 88,5 Hz">B</button>
-              <button className={"ov" + (s.sq ? " on" : "")} onClick={() => pressKey("Sw")} title="C – brusspärr">C</button>
+              <button className={"ov" + (s.sq ? " on" : "")} onClick={() => pressKey("Sq")} title="C – brusspärr">C</button>
               <button className={"ov" + (s.lock ? " on" : "")} onClick={() => pressKey("X")} title="D – tangentlås">D</button>
             </div>
           </div>
@@ -707,7 +762,7 @@ function MobilView({ x }: { x: Ctx }) {
             {pk("7", "7", "tq", "Tangent 7")}{pk("8", "8", "tq", "Tangent 8")}{pk("9", "9", "tq", "Tangent 9")}
             <button className={"mk bl" + (s.sq ? " on" : "")} onClick={() => pressKey("Sw")} title="Högtalare – brusspärr öppen/stängd" aria-label="Högtalare – brusspärr"><MIcon k="spk" /></button>
             {pk("E", "*", "bl", "Tangent *")}{pk("0", "0", "tq", "Tangent 0")}{pk("F", "#", "bl", "Tangent #")}
-            <button className="mk bl" onClick={() => pressKey(s.dial ? "Al" : "M")} title="Enter – skicka anrop (eller öppna menyn)" aria-label="Enter"><MIcon k="enter" /></button>
+            <button className="mk bl" onClick={() => pressKey("Ent")} title="Enter – välj kanalnummer (1–2 siffror), skicka anrop (3+ siffror) eller bekräfta i menyn" aria-label="Enter"><MIcon k="enter" /></button>
           </div>
           <div className="rstrip">
             <button className={"pwrb" + (s.on ? " on" : "")} onClick={() => pressKey("On")} title="På/av" aria-label="På/av"><MIcon k="power" /></button>
@@ -725,9 +780,9 @@ function MobilView({ x }: { x: Ctx }) {
       </div>
       <div className="fmrow">
         <div className="fmwrap">
-          <svg className="fmcord" viewBox="0 0 120 70" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M14 0 C 14 40, 40 30, 62 46 S 96 66, 104 40" fill="none" stroke="#070707" strokeWidth="7" strokeLinecap="round" />
-            <path d="M14 0 C 14 40, 40 30, 62 46 S 96 66, 104 40" fill="none" stroke="#3a3c40" strokeWidth="1.6" strokeLinecap="round" />
+          <svg className="fmcord" viewBox="0 0 70 44" aria-hidden="true">
+            <path d="M8 0 C 8 30, 22 36, 70 34" fill="none" stroke="#070707" strokeWidth="6" strokeLinecap="round" />
+            <path d="M8 0 C 8 30, 22 36, 70 34" fill="none" stroke="#3a3c40" strokeWidth="1.4" strokeLinecap="round" />
           </svg>
           <div className={"fist" + (tx ? " tx" : "")}>
             <div className="fistspk" aria-hidden="true" />
@@ -737,7 +792,7 @@ function MobilView({ x }: { x: Ctx }) {
             <div className="fistmic" aria-hidden="true" />
           </div>
         </div>
-        <div className="mhint">Handmikrofonen är kopplad till mikrofonuttaget till vänster · håll <b>SÄND</b> eller <b>Mellanslag</b> · ratten: klicka för volym, mushjul för kanal · △ skickar inknappat anrop</div>
+        <div className="mhint">Handmikrofon i uttaget till vänster · håll <b>SÄND</b> eller <b>Mellanslag</b> · skriv kanalnummer + <b>↵</b> (3+ siffror = anrop) · M = meny · ratten: klick = volym, mushjul = kanal</div>
       </div>
     </div>
   );
@@ -834,6 +889,7 @@ function RvView({ x, q, setQ, grp, setGrp, pttMode, setPttMode, tonePanel, setTo
               <Tile label="CTCSS 88,5 Hz" value={s.ctcss ? "PÅ" : "AV"} on={s.ctcss} disabled={dlock} onClick={() => act({ type: "ctcss", ts: Date.now() })} />
               <Tile label="5-ton / DTMF" value={tonePanel ? "PANEL VISAS" : "PANEL DOLD"} on={tonePanel} onClick={() => setTonePanel(!tonePanel)} />
               <Tile label="Tangentlås" value={s.lock ? "PÅ" : "AV"} on={s.lock} disabled={dis} onClick={() => act({ type: "lock", ts: Date.now() })} />
+              <Tile label="1750 Hz" value="TONSTÖT" on={false} disabled={dlock} hint="Tonstöt för att öppna repeater" onClick={() => act({ type: "toneburst", ts: Date.now() })} />
             </div>
             <div className="row" style={{ marginTop: 12 }}>
               <span className="lbl">Uteffekt</span>
@@ -1181,42 +1237,41 @@ const CSS = [
   "}",
   "@media (max-width:700px) and (max-height:640px){.hcode{font-size:38px}.hero{padding:6px 8px}.bigptt{min-height:48px}.tools{padding:4px 10px}.toggle{height:34px}}",
   "@media (min-width:701px){.dhide{display:none}.dm{display:none}}",
-  "/* Mobilstation enligt foto */",
-  ".mob2{padding:18px 18px 26px;display:flex;flex-direction:column;align-items:center;gap:10px}",
-  ".rig{width:100%;max-width:1180px}",
-  ".fins{height:34px;margin:0 26px -2px;border-radius:10px 10px 0 0;background:repeating-linear-gradient(90deg,#0b0c0d 0 9px,#2a2c2f 9px 13px,#161719 13px 20px);box-shadow:inset 0 -6px 10px rgba(0,0,0,.7),0 -1px 0 #3a3c40}",
+  "/* Mobilstation enligt foto – skalar efter fönsterhöjd så allt ryms utan scroll */",
+  ".mob2{flex:1;min-height:0;padding:12px 18px 8px;display:flex;flex-direction:column;align-items:center;gap:6px}",
+  ".rig,.fmrow{width:100%;max-width:max(640px,min(1180px,calc((100vh - 350px) * 3.15)))}",
+  ".fins{height:30px;margin:0 26px -2px;border-radius:10px 10px 0 0;background:repeating-linear-gradient(90deg,#0b0c0d 0 9px,#2a2c2f 9px 13px,#161719 13px 20px);box-shadow:inset 0 -6px 10px rgba(0,0,0,.7),0 -1px 0 #3a3c40}",
   ".face{position:relative;display:grid;grid-template-columns:8.5% minmax(0,1fr) 30% 9%;gap:1.1%;aspect-ratio:3.15/1;padding:1.2% 1.2% 1.4%;border-radius:14px;background:linear-gradient(180deg,#3b3d40 0%,#2c2e31 45%,#232528 100%);border:1px solid #0c0d0e;box-shadow:inset 0 2px 0 #55585c,inset 0 -5px 10px rgba(0,0,0,.55),0 22px 44px rgba(0,0,0,.6);container-type:inline-size}",
   ".side{position:relative;border-radius:8px;background:linear-gradient(180deg,#26282b,#1d1f21);box-shadow:inset 0 2px 6px rgba(0,0,0,.6),inset 0 0 0 1px #151618}",
   ".clip{position:absolute;left:22%;right:22%;top:40%;height:16%;border-radius:6px;background:#141517;box-shadow:inset 0 3px 6px #000,0 1px 0 #44474b;display:flex;justify-content:space-around;align-items:center}",
   ".clip i{width:18%;height:46%;border-radius:2px;background:#3a3d41}",
   ".jack{position:absolute;left:10%;bottom:16%;width:34%;aspect-ratio:1;border-radius:5px;background:linear-gradient(180deg,#d5d7d9,#a9adb1);box-shadow:inset 0 0 0 2px #8d9196,0 1px 2px #000;display:flex;align-items:center;justify-content:center}",
   ".jack i{width:52%;height:42%;border-radius:2px;background:#1a1b1d}",
-  ".cord{position:absolute;left:20%;bottom:-9%;width:9%;height:12%;background:linear-gradient(90deg,#050505,#2b2c2e,#050505);border-radius:0 0 4px 4px}",
-  ".micptt{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);width:74%;height:11%;min-height:22px;border:0;border-radius:999px;background:linear-gradient(180deg,#f0842f,#b44d0a);color:#fff;font-weight:800;font-size:clamp(8px,1.05cqw,13px);letter-spacing:.08em;box-shadow:0 3px 0 #5a2504;touch-action:none;user-select:none;-webkit-user-select:none}",
-  ".micptt.tx,.micptt:active{background:linear-gradient(180deg,#ff5a4d,#c4170c);box-shadow:0 0 16px rgba(255,64,54,.8)}",
   ".disp{display:flex;flex-direction:column;min-width:0;min-height:0;border-radius:8px;padding:1.4% 1.6% 1.6%;background:linear-gradient(180deg,#1b1c1e,#141517);box-shadow:inset 0 3px 8px rgba(0,0,0,.75),inset 0 0 0 1px #0b0c0d,0 1px 0 #4a4d51}",
   ".brand{display:flex;align-items:center;gap:.6cqw;height:13%;color:#f2f2f2}",
   ".bemb{width:2.4cqw;flex:0 0 auto;filter:grayscale(1) brightness(2.2)}",
   ".bword{font-weight:700;font-style:italic;font-size:1.7cqw;letter-spacing:.01em;color:#f4f4f4}",
   ".bmodel{margin-left:auto;font-size:1cqw;font-weight:700;letter-spacing:.18em;color:#b9bdc2}",
-  ".mlcd{position:relative;flex:1;min-height:0;border-radius:4px;background:#0c1206;border:2px solid #070807;box-shadow:inset 0 2px 8px #000;color:#142000;font-family:'Barlow Condensed','Barlow',sans-serif;overflow:hidden}",
+  "/* LCD: alla mått i cqw av displayens egen bredd, så Mobilstation och Handjagare delar samma display */",
+  ".mlcd{position:relative;flex:1;min-height:0;border-radius:4px;background:#0c1206;border:2px solid #070807;box-shadow:inset 0 2px 8px #000;color:#142000;font-family:'Barlow Condensed','Barlow',sans-serif;overflow:hidden;container-type:inline-size}",
   ".mlcd.lit{background:linear-gradient(180deg,#bef400,#a8e800);box-shadow:inset 0 0 0 1px #6f9a00,inset 0 0 26px rgba(70,110,0,.35),0 0 22px rgba(184,240,0,.35)}",
   ".mlcd.lit:after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(20,32,0,.10) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(20,32,0,.10) 0 1px,transparent 1px 3px)}",
-  ".mlcd-in{position:absolute;inset:3% 2.5%;display:flex;flex-direction:column;justify-content:space-between}",
-  ".mlcd-top{display:flex;align-items:center;gap:1.4cqw;font-size:1.7cqw;font-weight:700;line-height:1}",
-  ".mlcd-top b{font-size:1.9cqw}",
-  ".mlcd .ic{display:inline-flex;width:1.9cqw;height:1.9cqw}.mlcd .ic svg{width:100%;height:100%}",
+  ".mlcd-in{position:absolute;inset:4% 3%;display:flex;flex-direction:column;justify-content:space-between;min-width:0}",
+  ".mlcd-top{display:flex;align-items:center;gap:.8em;font-size:clamp(9px,3.3cqw,22px);font-weight:700;line-height:1;min-width:0;overflow:hidden;white-space:nowrap}",
+  ".mlcd-top b{font-size:1.1em}",
+  ".mlcd .ic{display:inline-flex;width:1.25em;height:1.25em;flex:0 0 auto}.mlcd .ic svg{width:100%;height:100%}",
   ".mlcd .dim{opacity:.22}",
   ".mlcd .blink{animation:rvb .7s steps(2,start) infinite}",
-  ".mlcd .st{font-size:1.25cqw;letter-spacing:.08em}",
-  ".mlcd .bars{margin-left:auto;display:flex;align-items:flex-end;gap:2px;height:1.9cqw}",
-  ".mlcd .bars i{width:.45cqw;background:rgba(20,32,0,.16);display:block}.mlcd .bars i.on{background:#142000}",
-  ".mlcd-mid{display:flex;align-items:baseline;gap:2.2cqw;line-height:1}",
-  ".mcode{font-size:5.6cqw;font-weight:700}.mcode u{text-decoration-thickness:.35cqw;text-underline-offset:.35cqw}",
-  ".mfreq{font-size:5.2cqw;font-weight:700;letter-spacing:.02em}",
-  ".minfo{margin-left:auto;font-size:1.6cqw;font-weight:700;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30%}",
-  ".mlcd-bot{display:flex;align-items:center;gap:2.4cqw;font-size:1.7cqw;font-weight:700;letter-spacing:.06em}",
+  ".mlcd .st{font-size:.8em;letter-spacing:.06em;overflow:hidden;text-overflow:clip}",
+  ".mlcd .bars{margin-left:auto;display:flex;align-items:flex-end;gap:2px;flex:0 0 auto}",
+  ".mlcd .bars i{width:max(3px,.9cqw);background:rgba(20,32,0,.16);display:block}.mlcd .bars i.on{background:#142000}",
+  ".mlcd-mid{display:flex;align-items:baseline;gap:.22em;line-height:1;font-size:clamp(20px,13.2cqw,92px);min-width:0;white-space:nowrap;overflow:hidden}",
+  ".mcode{font-weight:700}.mcode u{text-decoration-thickness:.06em;text-underline-offset:.08em}",
+  ".mfreq{font-size:.92em;font-weight:700;letter-spacing:.02em}",
+  ".mlcd-info{font-size:clamp(9px,3.7cqw,24px);font-weight:700;letter-spacing:.05em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}",
+  ".mlcd-bot{display:flex;align-items:center;gap:1em;font-size:clamp(9px,3.2cqw,21px);font-weight:700;letter-spacing:.06em;line-height:1}",
   ".mlcd-bot .sp{flex:1}.mb{border-top:2px solid transparent}.mb.on{border-top-color:#142000}",
+  ".mb.hml{display:inline-flex;gap:.45em;border-top:0}.mb.hml i{font-style:normal;opacity:.35;border-top:2px solid transparent}.mb.hml i.on{opacity:1;border-top-color:#142000}",
   ".abcd{display:grid;grid-template-columns:repeat(4,1fr);gap:4%;height:17%;margin-top:2%}",
   ".ov{border:0;border-radius:999px;background:linear-gradient(180deg,#4d6bd0,#3c58b8 55%,#31499c);color:#fff;font-weight:700;font-size:1.9cqw;box-shadow:0 .35cqw 0 #1f2f6b,inset 0 1px 0 rgba(255,255,255,.35)}",
   ".ov:active{transform:translateY(2px);box-shadow:0 0 0 #1f2f6b}.ov.on{box-shadow:0 .35cqw 0 #1f2f6b,0 0 0 2px #b4ee00,inset 0 1px 0 rgba(255,255,255,.35)}",
@@ -1239,65 +1294,71 @@ const CSS = [
   ".warnb{width:58%;aspect-ratio:1;border-radius:50%;border:0;background:radial-gradient(circle at 40% 32%,#2c2e31,#111214 70%);display:flex;align-items:center;justify-content:center;box-shadow:0 .35cqw 0 #050505,inset 0 1px 0 rgba(255,255,255,.15)}",
   ".warnb span{color:#e3261c;font-size:2.2cqw;line-height:1;text-shadow:0 0 6px rgba(227,38,28,.6)}",
   ".warnb:active{transform:translateY(2px)}",
-  ".mhint{font-size:12px;color:#aeb4bc;text-align:center}",
-  "@media (max-width:900px){.face{aspect-ratio:2.4/1}.fins{height:22px}}",
-  "@media (max-width:700px){.mob2{flex:1;min-height:0;padding:6px;justify-content:center;gap:4px}.rig{max-width:none}.fins{height:14px;margin:0 10px -2px}.face{aspect-ratio:auto;flex:1;border-radius:10px;grid-template-columns:11% minmax(0,1fr) 34% 12%}.mob2 .rig{flex:1;min-height:0;display:flex;flex-direction:column}.mhint{display:none}.micptt{font-size:9px}.bmodel{display:none}.vlab{display:none}.minfo{display:none}.mlcd-top{font-size:11px}.mlcd .ic{width:12px;height:12px}.mcode{font-size:34px}.mfreq{font-size:30px}.bword{font-size:13px}.bemb{width:16px}.ov{font-size:14px}.mk{font-size:17px}.mlcd-bot{font-size:11px}.warnb span{font-size:16px}}",
+  "/* Handmikrofon: kompakt liggande fist-mic under radion, sladd från uttaget till vänster */",
+  ".fmrow{display:flex;align-items:flex-start;gap:14px;padding-left:30px}",
+  ".fmwrap{position:relative;display:flex;align-items:flex-start;flex:0 0 auto}",
+  ".fmcord{width:62px;height:44px;margin-right:-8px;flex:0 0 auto}",
+  ".fist{display:flex;flex-direction:row;align-items:center;gap:12px;height:66px;margin-top:2px;padding:6px 16px;border-radius:34px;background:linear-gradient(180deg,#34373c,#151618);border:2px solid #050506;box-shadow:inset 0 2px 0 #50535a,0 10px 18px rgba(0,0,0,.55)}",
+  ".fist.tx{box-shadow:inset 0 2px 0 #50535a,0 0 26px rgba(255,64,54,.55),0 10px 18px rgba(0,0,0,.6)}",
+  ".fistspk{width:46px;height:34px;border-radius:8px;background:radial-gradient(circle,#000 1.5px,transparent 2px) 0 0/7px 7px,#0f1012}",
+  ".fistptt{width:132px;height:48px;border:0;border-radius:24px;background:linear-gradient(180deg,#f0842f,#b44d0a);color:#fff;font-weight:800;letter-spacing:.1em;font-size:17px;box-shadow:0 4px 0 #5a2504,inset 0 1px 0 rgba(255,255,255,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;user-select:none;-webkit-user-select:none;touch-action:none;line-height:1}",
+  ".fistptt small{font-size:9px;letter-spacing:.2em;opacity:.9}",
+  ".fistptt.tx,.fistptt:active{background:linear-gradient(180deg,#ff5a4d,#c4170c);transform:translateY(3px);box-shadow:0 0 22px rgba(255,64,54,.7)}",
+  ".fistmic{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle,#000 1.3px,transparent 1.8px) 0 0/6px 6px,#0f1012;box-shadow:inset 0 2px 5px #000}",
+  ".mhint{font-size:12px;line-height:1.35;color:#aeb4bc;text-align:left;flex:1;align-self:center;max-width:520px}",
+  "@media (max-width:900px){.face{aspect-ratio:2.4/1}.fins{height:22px}.mhint{display:none}}",
+  "@media (max-width:700px){",
+  ".mob2{padding:6px;gap:8px;justify-content:center}",
+  ".rig,.fmrow{max-width:none}",
+  ".fins{height:12px;margin:0 10px -2px}",
+  ".face{aspect-ratio:auto;height:auto;border-radius:10px;padding:8px;gap:8px;grid-template-columns:9% minmax(0,1fr) 16%;grid-template-rows:auto auto;grid-template-areas:'side disp disp' 'side keys rs'}",
+  ".side{grid-area:side}.disp{grid-area:disp;padding:6px}.keys{grid-area:keys;grid-template-rows:repeat(4,clamp(38px,6.6dvh,58px));gap:7px;padding:0}.rstrip{grid-area:rs;padding:0}",
+  ".brand{height:24px;flex:none;gap:6px}.bemb{width:18px}.bword{font-size:14px}.bmodel,.vlab{display:none}",
+  ".mlcd{flex:none;height:clamp(104px,17dvh,150px)}",
+  ".abcd{height:34px;flex:none;margin-top:6px;gap:8px}.ov{font-size:15px;box-shadow:0 3px 0 #1f2f6b,inset 0 1px 0 rgba(255,255,255,.35)}",
+  ".mk{font-size:19px;border-radius:14px;box-shadow:0 3px 0 rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.3)}",
+  ".pwrb{width:100%;max-width:44px;box-shadow:0 3px 0 #1c2a60}.vknob{width:100%;max-width:48px}.warnb{width:100%;max-width:44px;box-shadow:0 3px 0 #050505}.warnb span{font-size:19px}.sled{width:70%;height:6px}",
+  ".side .jack{left:14%;width:60%}",
+  ".fmrow{justify-content:center;padding-left:0;gap:0}.fmcord{display:none}.fist{margin-top:0;height:60px}.fistptt{width:150px;height:44px;font-size:16px}",
+  "}",
   "/* Handjagare enligt foto, upprätt */",
-  ".hj{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 18px 18px;gap:8px}",
-  ".hjbody{position:relative;height:min(760px, calc(100vh - 210px));aspect-ratio:0.52/1;display:flex;flex-direction:column;border-radius:34px 34px 42px 42px;background:linear-gradient(90deg,#141517 0%,#2b2d30 8%,#232528 50%,#2b2d30 92%,#121315 100%);border:1px solid #070808;box-shadow:inset 0 2px 0 #4a4d51,0 24px 46px rgba(0,0,0,.65);padding:0 7% 4%}",
-  ".hjtop{position:relative;height:11%;display:flex;align-items:flex-end;justify-content:space-between;padding:0 2% 2%}",
-  ".hjknobwrap{display:flex;align-items:center;gap:6px;height:70%}",
-  ".hjknob{position:relative;height:100%;aspect-ratio:1;border-radius:50% 50% 8px 8px;cursor:pointer;background:repeating-conic-gradient(#09090a 0 7deg,#3c3e42 7deg 10deg,#161719 10deg 15deg);box-shadow:0 3px 0 #050505,inset 0 0 0 3px #222427}",
-  ".hjlled{width:8px;height:8px;border-radius:50%;background:#0c0d0e;box-shadow:inset 0 1px 2px #000}",
+  ".hj{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px 18px 10px;gap:8px}",
+  ".hjbody{position:relative;height:min(780px,calc(100vh - 290px));min-height:380px;aspect-ratio:0.52/1;max-width:calc(100% - 40px);margin-left:32px;display:flex;flex-direction:column;border-radius:34px 34px 42px 42px;background:linear-gradient(90deg,#141517 0%,#2b2d30 8%,#232528 50%,#2b2d30 92%,#121315 100%);border:1px solid #070808;box-shadow:inset 0 2px 0 #4a4d51,0 24px 46px rgba(0,0,0,.65);padding:0 5% 4%}",
+  ".hjtop{position:relative;flex:0 0 auto;height:11%;min-height:46px;display:flex;align-items:flex-end;justify-content:space-between;gap:6px;padding:0 1% 8px}",
+  ".hjknobwrap{display:flex;align-items:center;gap:5px;flex:0 0 auto}",
+  ".hjknob{position:relative;width:34px;height:34px;border-radius:50% 50% 8px 8px;cursor:pointer;background:repeating-conic-gradient(#09090a 0 7deg,#3c3e42 7deg 10deg,#161719 10deg 15deg);box-shadow:0 3px 0 #050505,inset 0 0 0 3px #222427}",
+  ".hjlled{width:9px;height:9px;border-radius:50%;background:#0c0d0e;box-shadow:inset 0 1px 2px #000;flex:0 0 auto}",
   ".hjlled.rx{background:#3be58a;box-shadow:0 0 8px #3be58a}.hjlled.tx{background:#ff4036;box-shadow:0 0 9px #ff4036}.hjlled.idle{background:#1f5a38}",
-  ".hjtb{display:flex;gap:6px;align-items:flex-end;height:58%}",
-  ".hjtb button{height:100%;min-width:44px;border:0;border-radius:8px 8px 4px 4px;background:linear-gradient(180deg,#4d6bd0,#3c58b8 60%,#31499c);color:#fff;font-weight:700;font-size:13px;letter-spacing:.04em;box-shadow:0 3px 0 #1f2f6b,inset 0 1px 0 rgba(255,255,255,.3);padding:0 8px}",
+  ".hjtb{display:flex;gap:4px;align-items:flex-end;flex:0 1 auto;min-width:0}",
+  ".hjtb button{height:32px;min-width:36px;border:0;border-radius:8px 8px 4px 4px;background:linear-gradient(180deg,#4d6bd0,#3c58b8 60%,#31499c);color:#fff;font-weight:700;font-size:12px;letter-spacing:.02em;box-shadow:0 3px 0 #1f2f6b,inset 0 1px 0 rgba(255,255,255,.3);padding:0 6px}",
   ".hjtb button.on{box-shadow:0 3px 0 #1f2f6b,0 0 0 2px #b4ee00}",
   ".hjtb button:active{transform:translateY(2px)}",
-  ".ant{position:relative;width:16%;height:100%;display:flex;justify-content:center;align-items:flex-end}",
-  ".ant .rod{position:absolute;bottom:38%;width:22%;height:150%;border-radius:6px 6px 0 0;background:linear-gradient(90deg,#0a0a0b,#34363a 45%,#0c0c0d)}",
-  ".ant .bnc{position:relative;width:62%;height:42%;border-radius:3px;background:linear-gradient(90deg,#6d7177,#e3e5e7 40%,#8b8f95 70%,#5c6066);box-shadow:0 1px 2px #000}",
+  ".ant{position:relative;align-self:stretch;width:28px;flex:0 0 28px}",
+  ".ant .rod{position:absolute;left:50%;margin-left:-5px;bottom:14px;width:10px;height:calc(100% + 16px);border-radius:6px 6px 0 0;background:linear-gradient(90deg,#0a0a0b,#4a4d52 45%,#0c0c0d)}",
+  ".ant .bnc{position:absolute;left:2px;right:2px;bottom:0;height:18px;border-radius:3px;background:linear-gradient(90deg,#6d7177,#e3e5e7 40%,#8b8f95 70%,#5c6066);box-shadow:0 1px 2px #000}",
   ".hjfront{flex:1;min-height:0;display:flex;flex-direction:column;border-radius:18px;background:linear-gradient(180deg,#1c1d20,#17181a);box-shadow:inset 0 3px 8px rgba(0,0,0,.7),inset 0 0 0 1px #0d0e0f;padding:3% 5% 3%}",
-  ".hjbrand{display:flex;align-items:center;gap:6px;height:6%;color:#fff}",
-  ".hjbrand .bemb{width:22px;filter:grayscale(1) brightness(2.4)}",
-  ".hjbrand .bword{font-weight:700;font-style:italic;font-size:20px;color:#f4f4f4}",
-  ".hj .mlcd{flex:0 0 24%;margin-top:2%}",
-  ".hj .mlcd-top{font-size:13px;gap:10px}.hj .mlcd .ic{width:15px;height:15px}.hj .mlcd-top b{font-size:15px}.hj .mlcd .st{font-size:10px}",
-  ".hj .mcode{font-size:46px}.hj .mfreq{font-size:40px}.hj .minfo{font-size:12px;max-width:34%}",
-  ".hj .mlcd-bot{font-size:13px;gap:16px}.hj .mlcd .bars{height:14px}.hj .mlcd .bars i{width:4px}",
-  ".hkeys{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:7% 8%;margin-top:6%;padding:4% 3%;border-radius:14px;background:#1a1b1e;box-shadow:inset 0 3px 8px rgba(0,0,0,.75)}",
-  ".hk2{border:0;border-radius:24%;color:#fff;font-weight:700;font-size:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;box-shadow:0 4px 0 rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.28);min-width:0;min-height:0;padding:0}",
-  ".hk2 small{font-size:11px;font-weight:700;opacity:.9;margin-top:2px}",
+  ".hjbrand{display:flex;align-items:center;gap:6px;flex:0 0 auto;color:#fff}",
+  ".hjbrand .bemb{width:20px;filter:grayscale(1) brightness(2.4)}",
+  ".hjbrand .bword{font-weight:700;font-style:italic;font-size:17px;color:#f4f4f4}",
+  ".hj .mlcd{flex:0 0 23%;min-height:92px;margin-top:6px}",
+  ".hkeys{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:7% 8%;margin-top:6px;padding:4% 3%;border-radius:14px;background:#1a1b1e;box-shadow:inset 0 3px 8px rgba(0,0,0,.75)}",
+  ".hk2{border:0;border-radius:24%;color:#fff;font-weight:700;font-size:clamp(14px,2.7vh,22px);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;box-shadow:0 4px 0 rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.28);min-width:0;min-height:0;padding:0}",
+  ".hk2 small{font-size:10px;font-weight:700;opacity:.9;margin-top:2px}",
   ".hk2 svg{width:46%;height:46%}",
   ".hk2.tq{background:linear-gradient(180deg,#45c8b7,#34b8a8 60%,#2a9a8c)}",
   ".hk2.bl{background:linear-gradient(180deg,#4d6bd0,#3c58b8 55%,#31499c)}",
   ".hk2:active{transform:translateY(3px);box-shadow:inset 0 2px 4px rgba(0,0,0,.45)}",
   ".hk2.on{box-shadow:0 4px 0 rgba(0,0,0,.5),0 0 0 2px #b4ee00}",
-  ".hjbot{height:9%;display:flex;align-items:center;justify-content:center;gap:14px;position:relative}",
-  ".micdot{position:absolute;left:8%;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,#000 1.3px,transparent 1.8px) 0 0/5px 5px,#0d0e0f;box-shadow:inset 0 1px 3px #000}",
-  ".slots{display:flex;flex-direction:column;gap:5px;width:46%}",
+  ".hjbot{flex:0 0 auto;height:8%;min-height:30px;display:flex;align-items:center;justify-content:center;gap:14px;position:relative;margin-top:4px}",
+  ".micdot{position:absolute;left:6%;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,#000 1.3px,transparent 1.8px) 0 0/5px 5px,#0d0e0f;box-shadow:inset 0 1px 3px #000}",
+  ".slots{display:flex;flex-direction:column;gap:4px;width:46%}",
   ".slots i{display:block;height:5px;border-radius:3px;background:#0a0b0c;box-shadow:inset 0 1px 2px #000,0 1px 0 #3a3d41}",
-  ".sideptt{position:absolute;left:-14px;top:30%;width:16px;height:22%;border:0;border-radius:8px 0 0 8px;background:linear-gradient(90deg,#3a3c40,#1c1d20);box-shadow:-2px 0 0 #070808,inset 1px 0 0 #55585c;color:#fff;padding:0;touch-action:none}",
-  ".sideptt span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;font-weight:800;letter-spacing:.12em}",
+  ".sideptt{position:absolute;left:-30px;top:28%;width:32px;height:22%;min-height:70px;border:0;border-radius:12px 0 0 12px;background:linear-gradient(90deg,#4a4d53,#232528);box-shadow:-3px 0 0 #070808,inset 1px 0 0 #6a6e74,0 4px 10px rgba(0,0,0,.5);color:#fff;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}",
+  ".sideptt span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;font-weight:800;letter-spacing:.12em}",
   ".sideptt.tx,.sideptt:active{background:linear-gradient(90deg,#ff5a4d,#c4170c);box-shadow:-2px 0 10px rgba(255,64,54,.8)}",
-  ".hjhint{font-size:12px;color:#aeb4bc;text-align:center}",
-  "@media (max-width:700px){.hj{padding:6px;gap:0}.hjbody{height:100%;max-height:100%;aspect-ratio:0.56/1}.hjhint{display:none}.hjbrand .bword{font-size:16px}.hjbrand .bemb{width:18px}.hk2{font-size:18px}.hj .mcode{font-size:36px}.hj .mfreq{font-size:30px}.hjtb button{min-width:34px;font-size:11px;padding:0 5px}}",
-  ".fmrow{width:100%;max-width:1180px;display:flex;align-items:center;gap:18px;margin-top:2px}",
-  ".fmwrap{position:relative;display:flex;align-items:flex-start;gap:0;flex:0 0 auto;padding-left:0}",
-  ".fmcord{width:110px;height:64px;margin-top:-6px;margin-right:-8px}",
-  ".fist{width:118px;border-radius:26px 26px 34px 34px;background:linear-gradient(90deg,#151618,#34373c 46%,#141517);border:2px solid #050506;box-shadow:inset 0 2px 0 #50535a,0 12px 22px rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 10px 14px}",
-  ".fist.tx{box-shadow:inset 0 2px 0 #50535a,0 0 26px rgba(255,64,54,.55),0 12px 22px rgba(0,0,0,.6)}",
-  ".fistspk{width:66px;height:30px;border-radius:8px;background:radial-gradient(circle,#000 1.5px,transparent 2px) 0 0/7px 7px,#0f1012}",
-  ".fistptt{width:84px;height:74px;border:0;border-radius:16px;background:linear-gradient(180deg,#f0842f,#b44d0a);color:#fff;font-weight:800;letter-spacing:.1em;font-size:18px;box-shadow:0 5px 0 #5a2504,inset 0 1px 0 rgba(255,255,255,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;user-select:none;-webkit-user-select:none;touch-action:none}",
-  ".fistptt small{font-size:10px;letter-spacing:.2em;opacity:.9}",
-  ".fistptt.tx,.fistptt:active{background:linear-gradient(180deg,#ff5a4d,#c4170c);transform:translateY(4px);box-shadow:0 0 22px rgba(255,64,54,.7)}",
-  ".fistmic{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle,#000 1.3px,transparent 1.8px) 0 0/6px 6px,#0f1012;box-shadow:inset 0 2px 5px #000}",
-  ".fmrow .mhint{text-align:left;flex:1}",
-  ".sideptt{left:-30px;width:32px;border-radius:12px 0 0 12px;background:linear-gradient(90deg,#4a4d53,#232528);box-shadow:-3px 0 0 #070808,inset 1px 0 0 #6a6e74,0 4px 10px rgba(0,0,0,.5)}",
-  ".sideptt span{font-size:10px}",
-  ".hjbody{margin-left:30px}",
-  "@media (max-width:700px){.fmrow{flex:0 0 auto;gap:8px;margin-top:0}.fmcord{width:46px;height:40px}.fist{width:auto;flex-direction:row;border-radius:18px;padding:6px 10px;gap:8px}.fistspk,.fistmic{display:none}.fistptt{width:120px;height:44px;font-size:16px;box-shadow:0 3px 0 #5a2504}.fmrow .mhint{display:none}.mob2{justify-content:flex-start}.sideptt{left:-18px;width:20px}.hjbody{margin-left:18px}}",
-  "@media (max-width:700px){.mob2 .rig{flex:none;width:100%}.face{aspect-ratio:3.15/1;flex:none;height:auto}.mob2{justify-content:center;gap:10px}.fmrow{justify-content:center}.mlcd-bot{gap:1.6cqw}.minfo{display:none}}",
+  ".hjhint{font-size:12px;line-height:1.3;color:#aeb4bc;text-align:center;max-width:560px}",
+  "@media (max-width:700px){.hj{padding:22px 6px 6px;gap:0}.hjbody{height:100%;min-height:0;max-width:calc(100% - 22px);margin-left:20px;aspect-ratio:0.54/1}.hjhint{display:none}.sideptt{left:-20px;width:22px}.sideptt span{font-size:9px}.hj .mlcd{flex-basis:21%}}",
+  "@media (min-width:701px) and (max-height:700px){.hjhint{display:none}.hjbody{height:calc(100vh - 235px)}.hj{padding-top:26px}}",
 ].join("\n");
 
 /* ───────── App ───────── */
@@ -1320,24 +1381,36 @@ export default function App() {
   const viewRef = useRef(view); viewRef.current = view;
   const modeRef = useRef(pttMode); modeRef.current = pttMode;
   const prevRx = useRef(false);
+  const kindRef = useRef<"ok" | null>(null);
 
   const act = useCallback((a: Action) => {
     const st = stRef.current;
     const E = ensureEng();
     if (E && !ENG_FLAG.ready) { ENG_FLAG.ready = true; setAudioReady(true); }
-    if (!st.on && ALWAYS.indexOf(a.type) < 0) return;
-    if (st.lock && LOCKED.indexOf(a.type) >= 0) { if (st.snd) beep([260], 140, 0.07, "sawtooth", 0); return; }
-    if (a.type === "digit" && !digitOk(st.tone, st.dial, a.k)) { if (st.snd) beep([260], 120, 0.06, "sawtooth", 0); return; }
-    if (a.type === "pw" && a.w !== undefined && a.w > CHANNELS[st.ch].w) return;
-    if (st.snd) {
+    const kind = kindRef.current; kindRef.current = null;
+    const snd = st.snd && E !== null;
+    if (a.type === "pttUp" && !st.ptt) return;
+    if (!st.on && ALWAYS.indexOf(a.type) < 0) { if (snd && a.type === "pttDown") sfx.err(); return; }
+    if (st.lock && LOCKED.indexOf(a.type) >= 0) { if (snd) sfx.err(); return; }
+    let bad = false;
+    if (a.type === "digit" && !digitOk(st.tone, st.dial, a.k)) bad = true;
+    if (a.type === "pw" && a.w !== undefined && a.w > CHANNELS[st.ch].w) bad = true;
+    if (a.type === "call" && (st.dial.length === 0 || st.callLeft > 0)) bad = true;
+    if (a.type === "toneburst" && (st.ptt || st.callLeft > 0)) bad = true;
+    if (a.type === "chNum" && findCh(a.n, st.ch) < 0) bad = true;
+    if (bad) { if (snd) sfx.err(); if (a.type === "chNum") dispatch(a); return; }
+    if (snd) {
       switch (a.type) {
-        case "power": if (st.on) { beep([880], 90, 0.07, "square", 0); beep([587], 90, 0.07, "square", 0.1); beep([392], 140, 0.07, "square", 0.2); } else { beep([392], 90, 0.07, "square", 0); beep([587], 90, 0.07, "square", 0.1); beep([880], 140, 0.07, "square", 0.2); } break;
-        case "digit": { const f = toneFreqs(st.tone, a.k); if (f.length) beep(f, 110, 0.05, "sine", 0); break; }
-        case "call": if (st.dial.length > 0 && st.callLeft === 0) for (let i = 0; i < st.dial.length; i++) { const f = toneFreqs(st.tone, st.dial.charAt(i)); if (f.length) beep(f, 120, 0.06, "sine", i * 0.16); } break;
-        case "pttDown": beep([1800], 35, 0.05, "sine", 0); break;
-        case "pttUp": if (st.ptt) beep([1200], 90, 0.05, "sine", 0); break;
+        case "power": if (st.on) sfx.off(); else sfx.init(); break;
+        case "digit": if (viewRef.current === "rv") { const f = toneFreqs(st.tone, a.k); if (f.length) beep(f, 110, 0.05, "sine", 0); } else sfx.key(); break;
+        case "call": sfx.call(st.tone, st.dial); break;
+        case "toneburst": sfx.t1750(); break;
+        case "pttDown": { sfx.pttOn(); const c = CHANNELS[st.ch]; if (c.g === "RP" && c.note && c.note.indexOf("1750") >= 0) beep([1750], 400, 0.05, "sine", 0.12); break; }
+        case "pttUp": sfx.pttOff(); break;
+        case "menuChange": if (st.menu === 5) sfx.t1750(); else sfx.ok(); break;
+        case "chNum": sfx.ok(); break;
         case "tick": case "incoming": case "mute": break;
-        default: beep([1000], 45, 0.05, "square", 0);
+        default: if (kind === "ok") sfx.ok(); else sfx.key();
       }
     }
     dispatch(a);
@@ -1352,18 +1425,30 @@ export default function App() {
 
   const pressKey = useCallback((k: string) => {
     const st = stRef.current; const ts = Date.now();
+    const digitKey = k.length === 1 && "0123456789".indexOf(k) >= 0;
+    if (st.on && isTx(st) && (digitKey || DT_OF[k])) {
+      const E = ensureEng();
+      if (E && st.snd) { const f = toneFreqs("DTMF", digitKey ? k : DT_OF[k]); if (f.length) beep(f, 110, 0.06, "sine", 0); }
+      return;
+    }
     if (st.lock && k !== "X" && k !== "On") { act({ type: "chStep", d: 0, ts }); return; }
     switch (k) {
       case "On": act({ type: "power", ts }); break;
       case "X": act({ type: "lock", ts }); break;
       case "Pu": if (st.menu !== null) act({ type: "menuMove", d: -1 }); else act({ type: "chStep", d: 1, ts }); break;
       case "Pd": if (st.menu !== null) act({ type: "menuMove", d: 1 }); else act({ type: "chStep", d: -1, ts }); break;
-      case "M": act({ type: "menuNext" }); break;
+      case "M": if (st.dial !== "" && st.menu === null) act({ type: "dialClear" }); else act({ type: "menuNext" }); break;
       case "T1": if (st.menu !== null) act({ type: "menuChange", ts }); else act({ type: "pw", ts }); break;
       case "T2": act({ type: "ctcss", ts }); break;
       case "S": act({ type: "scan", ts }); break;
-      case "Sw": act({ type: "sq", ts }); break;
+      case "Sw": case "Sq": case "Hs": act({ type: "sq", ts }); break;
       case "Al": act({ type: "call", ts }); break;
+      case "Ent":
+        if (st.menu !== null) act({ type: "menuChange", ts });
+        else if (st.dial.length === 0) { kindRef.current = "ok"; act({ type: "menuNext" }); }
+        else if (st.dial.length <= 2) act({ type: "chNum", n: st.dial, ts });
+        else act({ type: "call", ts });
+        break;
       default: act({ type: "digit", k: k === "E" ? "*" : k === "F" ? "#" : k });
     }
   }, [act]);
@@ -1401,6 +1486,13 @@ export default function App() {
     return () => { window.removeEventListener("keydown", down, true); window.removeEventListener("keyup", up, true); window.removeEventListener("blur", blur); };
   }, [pttPress]);
 
+  useEffect(() => {
+    const wake = () => { if (ensureEng() && !ENG_FLAG.ready) { ENG_FLAG.ready = true; setAudioReady(true); } };
+    const evs = ["pointerdown", "touchstart", "keydown", "click"];
+    evs.forEach((e) => window.addEventListener(e, wake, { capture: true, passive: true }));
+    return () => { evs.forEach((e) => window.removeEventListener(e, wake, true)); };
+  }, []);
+
   const rx = isRx(s); const tx = isTx(s);
   useEffect(() => {
     const E = ENG; if (!E) return;
@@ -1417,7 +1509,7 @@ export default function App() {
   }, [s.snd, s.on, s.sq, rx, tx, audioReady]);
   useEffect(() => {
     if (prevRx.current !== rx) {
-      if (stRef.current.snd) { if (rx) burst(90, 0.12); else if (prevRx.current) { burst(180, 0.14); } }
+      if (stRef.current.snd && ENG) { if (rx) { burst(90, 0.12); sfx.ring(); } else if (prevRx.current) burst(240, 0.16); }
       prevRx.current = rx;
     }
   }, [rx]);
@@ -1440,7 +1532,7 @@ export default function App() {
       </div>
       <div className="tools">
         <button className="tbtn" disabled={!s.on} onClick={simulate}><span className="lo">Simulera inkommande anrop (RX)</span><span className="sm-only">Simulera RX</span></button>
-        <button className="tbtn q" onClick={() => { ensureEng(); act({ type: "mute" }); }}>{s.snd ? "Ljud: På" : "Ljud: Av"}</button>
+        <button className="tbtn q" aria-pressed={s.snd} title="Slå ljudet (knappljud, 5-ton, ringsignal) på eller av" onClick={() => { ensureEng(); act({ type: "mute" }); }}>{s.snd ? "🔊 Ljud: På" : "🔇 Ljud: Av"}</button>
         <span className="hint">Håll <b>Mellanslag</b> för att sända · samma radio i alla tre vyer</span>
       </div>
       {view === "rv" ? (
