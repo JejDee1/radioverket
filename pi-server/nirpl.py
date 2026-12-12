@@ -1,4 +1,4 @@
-"""NIRPL-drivrutin för Ericsson C52 Aurora (Niros TRX3001 B) via seriell port.
+"""NIRPL-drivrutin för Radioverket Aurora m/26 (Niros TRX3001 B) via seriell port.
 
 VIKTIGT – LÄS INNAN DU ÄNDRAR
 =============================

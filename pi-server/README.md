@@ -1,6 +1,6 @@
 # Radioverket – Pi-servern
 
-Det här är "motorn" som ska ligga på en **Raspberry Pi** bredvid radion (Ericsson C52 Aurora) och låta dig styra den från mobilen eller datorn: byta kanal, lyssna och sända.
+Det här är "motorn" som ska ligga på en **Raspberry Pi** bredvid radion (Radioverket Aurora m/26, Niros TRX3001 B) och låta dig styra den från mobilen eller datorn: byta kanal, lyssna och sända.
 
 Webbsimulatorn på [jejdee1.github.io/radioverket](https://jejdee1.github.io/radioverket/) påverkas **inte** av den här mappen.
 
@@ -31,7 +31,7 @@ Webbsimulatorn på [jejdee1.github.io/radioverket](https://jejdee1.github.io/rad
 
 1. **PIN-kod.** Ingen kan styra radion utan att logga in.
 2. **Sändspärr per kanal.** I `channels.json` har varje kanal `"tx_allowed": true` eller `false`. På `false` vägrar servern sända – alltid.
-3. **Bandspärr.** C52 klarar bara 68–88 MHz. Kanaler utanför det (marin VHF, 2 m, 70 cm) kan aldrig sända, även om någon råkar skriva `true`.
+3. **Bandspärr.** Aurora m/26 klarar bara 68–88 MHz. Kanaler utanför det (marin VHF, 2 m, 70 cm) kan aldrig sända, även om någon råkar skriva `true`.
 4. **Vakthund (watchdog).** Sändningen släpps automatiskt om:
    - den pågått längre än `MAX_TX_SECONDS` (standard 60 sekunder)
    - webbläsaren slutar svara i `HEARTBEAT_TIMEOUT_SECONDS` (standard 3 sekunder)

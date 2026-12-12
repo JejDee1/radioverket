@@ -1,4 +1,4 @@
-"""Simulerad C52 Aurora – samma gränssnitt som den riktiga drivrutinen.
+"""Simulerad Radioverket Aurora m/26 – samma gränssnitt som den riktiga drivrutinen.
 
 Används när RADIOVERKET_MODE=mock (standard), så att allt kan testas utan radio.
 Kommandona byggs med samma NIRPL-kommandobyggare som seriedrivrutinen och

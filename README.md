@@ -1,8 +1,8 @@
-# Radioverket — C52 Aurora Kontrollpanel
+# Radioverket Aurora m/26 — Kontrollpanel
 
-Fristående webbgränssnitt (simulatorläge) för Ericsson C52 Aurora, i Radioverkets visuella identitet. Ingen riktig radio är ansluten – allt är simulerat.
+Fristående webbgränssnitt (simulatorläge) för Radioverket Aurora m/26, i Radioverkets visuella identitet. Ingen riktig radio är ansluten – allt är simulerat.
 
-Samma app-kod som på Canvas-sidan "Radioverket — C52 Aurora Kontrollpanel" (`src/app.tsx`).
+Samma app-kod som på Canvas-sidan "Radioverket Aurora m/26 — Kontrollpanel" (`src/app.tsx`).
 
 ## Tre visningslägen
 
@@ -27,7 +27,7 @@ Sändning: håll Mellanslag, tryck och håll PTT med mus/touch.
 | Marin VHF | 59 | Kanal 01–28, 60–69, 71–77, 78–88 samt fritidsbåtskanalerna L1–L3 |
 
 **Marin VHF**: varje kanal visar benämning enligt svensk kanaltabell, fartygets TX-frekvens, kustens TX-frekvens (RX i radion) och simplex/duplex. Kanal 70 (DSC), 87B/88B (AIS) och ASM 2027/2028 ingår inte med flit.
-Obs: 156–162 MHz kräver **C54/TRX3001 C-hårdvara** (146–174 MHz). C52 med TRX3001 B täcker 68–88 MHz, så de marina kanalerna är bara simulerade.
+Obs: 156–162 MHz kräver **C54/TRX3001 C-hårdvara** (146–174 MHz). Aurora m/26 (TRX3001 B-hårdvara) täcker 68–88 MHz, så de marina kanalerna är bara simulerade.
 
 Sänd aldrig utan giltigt tillstånd.
 
@@ -35,7 +35,7 @@ Källor: PTSFS 2025:1 (69 MHz), SSA distrikt 0 (70,1375 MHz), svensk Wikipedia "
 
 ## Repeatrar GBG
 
-18 verifierade amatörrrepeatrar i Göteborgsområdet, egen filtergrupp **Repeatrar GBG**. RX är repeaterns utfrekvens, TX är infrekvensen. Ingen ligger inom 68–88 MHz, så de är markerade som utanför C52:s band och bara simulerade.
+18 verifierade amatörrrepeatrar i Göteborgsområdet, egen filtergrupp **Repeatrar GBG**. RX är repeaterns utfrekvens, TX är infrekvensen. Ingen ligger inom 68–88 MHz, så de är markerade som utanför Auroras band och bara simulerade.
 
 Källor: RepeaterBook och https://sk6ag.org/repeaterinfo/. Göteborgs analoga 2 m-repeater RV52 (145,650 MHz) och 70 cm-repeater RU372 (434,650 MHz) är inte med eftersom källan inte anger infrekvensen.
 

@@ -1,7 +1,7 @@
 # systemd-tjänst för Radioverket. install.sh fyller i __USER__ och __DIR__
 # och kopierar filen till /etc/systemd/system/radioverket.service
 [Unit]
-Description=Radioverket – fjärrstyrning av C52 Aurora
+Description=Radioverket – fjärrstyrning av Radioverket Aurora m/26
 After=network-online.target
 Wants=network-online.target
 

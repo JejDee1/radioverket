@@ -108,7 +108,7 @@ def create_app(settings: Optional[Settings] = None, radio: Optional[RadioBackend
             await audio.stop()
             radio.close()
 
-    app = FastAPI(title="Radioverket Pi-server", version=VERSION, lifespan=lifespan)
+    app = FastAPI(title="Radioverket Aurora m/26 – Pi-server", version=VERSION, lifespan=lifespan)
     app.state.settings, app.state.radio, app.state.controller = settings, radio, controller
     app.state.auth, app.state.audio = auth, audio
 

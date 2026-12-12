@@ -288,8 +288,8 @@ const GNOTE: Record<Grp, string> = {
   K5: "69,600–69,725 MHz mobila sändare, max 5 W e.r.p., 12,5 kHz kanalbredd, sändningscykel högst 10 % (PTSFS 2025:1).",
   AK: "Åkeririks 1–4 (85,9375 / 85,9625 / 86,6625 / 87,2875 MHz) är uppgifter från en community-lista och inte verifierade mot PTS. Kräver tillstånd.",
   AM: "70 MHz (4 m) är inget allmänt amatörband i Sverige. 70,1375 MHz kräver särskilt tillstånd från PTS – sänd bara med giltigt tillstånd och din anropssignal.",
-  RP: "Amatörrepeatrar i och kring Göteborg/Fotskäl. RX = repeaterns utfrekvens (lyssna), TX = repeaterns infrekvens (sänd). Ingen av dem ligger inom 68–88 MHz: 2 m (144–146 MHz) kräver C54/TRX3001 C eller extern radio, 70 cm (432–438 MHz) kräver C55 eller extern radio, och 6 m ligger också utanför. Alla är därför bara simulerade på C52. Sändning kräver amatörradiocertifikat. Källor: RepeaterBook och sk6ag.org.",
-  MA: "Marin VHF 156–162 MHz kräver C54/TRX3001 C-hårdvara (146–174 MHz). C52 med TRX3001 B täcker 68–88 MHz, så de här kanalerna är bara simulerade. Kanal 70, 87B, 88B (DSC/AIS) och ASM 2027/2028 ingår inte. Sändning kräver tillstånd och behörigt certifikat.",
+  RP: "Amatörrepeatrar i och kring Göteborg/Fotskäl. RX = repeaterns utfrekvens (lyssna), TX = repeaterns infrekvens (sänd). Ingen av dem ligger inom 68–88 MHz: 2 m (144–146 MHz) kräver C54/TRX3001 C eller extern radio, 70 cm (432–438 MHz) kräver C55 eller extern radio, och 6 m ligger också utanför. Alla är därför bara simulerade på Aurora. Sändning kräver amatörradiocertifikat. Källor: RepeaterBook och sk6ag.org.",
+  MA: "Marin VHF 156–162 MHz kräver C54/TRX3001 C-hårdvara (146–174 MHz). Aurora med TRX3001 B täcker 68–88 MHz, så de här kanalerna är bara simulerade. Kanal 70, 87B, 88B (DSC/AIS) och ASM 2027/2028 ingår inte. Sändning kräver tillstånd och behörigt certifikat.",
 };
 const WHO = ["Centralen", "Lastbil 7", "Åkeri 14", "Hamnen", "Bil 22", "Lagret"];
 const MENU = ["UTEFFEKT", "CTCSS", "BRUSSPÄRR", "ANROPSTYP", "GRUPP", "1750 HZ"];
@@ -847,7 +847,7 @@ function HandView({ x }: { x: Ctx }) {
   );
 }
 
-/* ───────── Mobilstation (efter foto av C52 Aurora bilradiofront) ───────── */
+/* ───────── Mobilstation (efter foto av Aurora bilradiofront) ───────── */
 function MIcon(p: { k: "scan" | "spk" | "horn" | "car" | "hand" | "power" | "enter" }) {
   const s = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   if (p.k === "spk" || p.k === "horn") return (
@@ -933,7 +933,7 @@ function MobilView({ x }: { x: Ctx }) {
             <div className="brand">
               <span className="bemb"><Image src={EMBLEM} alt="Radioverkets emblem" width="100%" ratio="1400/1400" /></span>
               <span className="bword">Radioverket</span>
-              <span className="bmodel">C52 AURORA</span>
+              <span className="bmodel">AURORA m/26</span>
             </div>
             <MobLcd s={s} />
             <div className="abcd">
@@ -1006,7 +1006,7 @@ function hwBadge(c: Ch): string {
     if (c.band === "2 m VHF") return "Kräver C54";
     return "Utanför 68–88 MHz";
   }
-  return "C52 68–88 MHz";
+  return "Aurora 68–88 MHz";
 }
 const RV_GROUPS: Record<string, string> = { alla: "Alla", K25: "69 MHz · 25 W", K5: "69 MHz · 5 W", AK: "Åkeri", AM: "4 m", MA: "Marin VHF", RP: "Repeatrar GBG" };
 
@@ -1045,7 +1045,7 @@ function RvView({ x, q, setQ, grp, setGrp, pttMode, setPttMode, tonePanel, setTo
             <div className="hname">{c.name}</div>
             <div className="hfreq">{c.g === "RP" ? fmtMhz(c.rx) : fmtMhz(c.mhz)} <small>MHz{c.g === "RP" ? " · RX ut · TX in " + fmtMhz(c.mhz) : c.dup ? " · RX " + fmtMhz(c.rx) + " · duplex" : " · simplex"}</small></div>
             <div className="hbadges">
-              <span className={"hb" + (hw === "C52 68–88 MHz" ? " ok" : " warn")}>{hw}</span>
+              <span className={"hb" + (hw === "Aurora 68–88 MHz" ? " ok" : " warn")}>{hw}</span>
               <span className="hb">{c.dup ? "Duplex" : "Simplex"}</span>
               <span className="hb">{w} W</span>
               {c.g === "AM" ? <span className="hb warn">PTS-tillstånd</span> : null}
@@ -1066,7 +1066,7 @@ function RvView({ x, q, setQ, grp, setGrp, pttMode, setPttMode, tonePanel, setTo
         <div className="sysline">
           <span className="sy"><i className="nd ok" />Pi <em>simulerad</em></span>
           <span className="sy"><i className={"nd" + (s.on ? " ok" : "")} />Comline <em>{s.on ? "radion svarar" : "radion av"}</em></span>
-          <span className="sy"><i className="nd ok" />C52 <em>TRX3001 B · 68–88 MHz</em></span>
+          <span className="sy"><i className="nd ok" />Aurora m/26 <em>TRX3001 B · 68–88 MHz</em></span>
           <span className="sy"><i className={"nd" + (s.snd ? " ok" : "")} />Ljud <em>{s.snd ? "på · " + s.lat + " ms" : "av"}</em></span>
         </div>
       </div>
@@ -1124,7 +1124,7 @@ function RvView({ x, q, setQ, grp, setGrp, pttMode, setPttMode, tonePanel, setTo
                 <button key={ch.code + i} className={"ci" + (a1 ? " active" : "") + (busy ? " busy" : "")} disabled={dlock} onClick={() => act({ type: "ch", i, ts: Date.now() })}>
                   <span className="cc">{ch.code}</span>
                   <span className="cn"><b>{ch.name}</b><em>{freqTxt(ch)}{ch.note ? " · " + ch.note : ""}</em></span>
-                  <span className="cw"><b>{ch.w} W</b><i className={hwBadge(ch) === "C52 68–88 MHz" ? "" : "warn"}>{hwBadge(ch)}</i></span>
+                  <span className="cw"><b>{ch.w} W</b><i className={hwBadge(ch) === "Aurora 68–88 MHz" ? "" : "warn"}>{hwBadge(ch)}</i></span>
                   <span className="cs">{a1 ? (tx ? "SÄNDER" : rx ? "RX" : s.scan ? "SCAN" : "VALD") : ""}</span>
                 </button>
               );
@@ -1921,7 +1921,7 @@ export default function App() {
     <div className={"rv " + (view === "rv" ? "m" : "o")} style={bodyFont}>
       <style>{CSS}</style>
       <div className="head">
-        <div className="lg"><Image src={LOGO} alt="Radioverket C52 Aurora – logotyp" width="100%" ratio="2400/748" /></div>
+        <div className="lg"><Image src={LOGO} alt="Radioverket Aurora m/26 – logotyp" width="100%" ratio="2400/748" /></div>
         <div className="badge"><span className="dot" />SIMULATORLÄGE</div>
         <div style={{ flex: 1 }} />
         <button className="toggle" role="switch" aria-checked={idx > 0} aria-label={"Byt visning. Nu: " + VIEWS[idx].label + ". Klicka för " + next.label} onClick={() => setView(next.id)}>

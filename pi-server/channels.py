@@ -6,8 +6,8 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-# Ericsson C52 Aurora / Niros TRX3001 B täcker 68–88 MHz (Technical data C50).
-C52_BAND_MHZ = (68.0, 88.0)
+# Radioverket Aurora m/26 (Niros TRX3001 B) täcker 68–88 MHz (Technical data C50).
+AURORA_BAND_MHZ = (68.0, 88.0)
 
 
 class ChannelFileError(ValueError):
@@ -27,7 +27,7 @@ class Channel:
     kommentar: str = ""
 
     def in_band(self) -> bool:
-        lo, hi = C52_BAND_MHZ
+        lo, hi = AURORA_BAND_MHZ
         return lo <= self.tx_mhz <= hi
 
     def tx_permitted(self) -> Tuple[bool, str]:
@@ -35,7 +35,7 @@ class Channel:
         if self.tx_allowed is not True:
             return False, "Sändning är spärrad på %s (tx_allowed: false i channels.json)." % self.namn
         if not self.in_band():
-            return False, "%s (%.4f MHz) ligger utanför C52:s band 68–88 MHz – sändning spärrad." % (self.namn, self.tx_mhz)
+            return False, "%s (%.4f MHz) ligger utanför Auroras band 68–88 MHz – sändning spärrad." % (self.namn, self.tx_mhz)
         return True, ""
 
     def to_dict(self) -> dict:
