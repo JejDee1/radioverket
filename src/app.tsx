@@ -356,7 +356,7 @@ type MdAct =
   | { type: "hi" } | { type: "mon" } | { type: "scan" } | { type: "emerg" } | { type: "band"; b: MdBand }
   | { type: "pttDown" } | { type: "pttUp" } | { type: "incoming"; who: string; ms: number } | { type: "tick"; dt: number; r: number } | { type: "msg"; m: string };
 function mdInit(): MS {
-  return { on: true, boot: 0, zone: 0, ch: 0, vol: 8, knob: "vol", knobT: 0, band: "VHF", hi: true, mon: false, scan: false, scanT: 0, emerg: false, menu: null, ptt: false, txMs: 0, rx: null, msg: "", msgT: 0, rssi: 0 };
+  return { on: false, boot: 0, zone: 0, ch: 0, vol: 8, knob: "vol", knobT: 0, band: "VHF", hi: true, mon: false, scan: false, scanT: 0, emerg: false, menu: null, ptt: false, txMs: 0, rx: null, msg: "", msgT: 0, rssi: 0 };
 }
 function mdCur(s: MS): MdCh { return MD_ZONES[s.zone].ch[s.ch]; }
 function mdMsg(s: MS, m: string, ms?: number): MS { return { ...s, msg: m, msgT: ms ?? 1800 }; }
@@ -495,12 +495,12 @@ const ALWAYS = ["power", "mute", "tick", "lock"];
 function init(): S {
   const ts = Date.now();
   const base: S = {
-    on: true, ch: 0, vol: 12, sq: false, scan: false, scanAcc: 0, hang: 0, pw: 25, ctcss: false, lock: false,
+    on: false, ch: 0, vol: 12, sq: false, scan: false, scanAcc: 0, hang: 0, pw: 25, ctcss: false, lock: false,
     ptt: false, txMs: 0, callLeft: 0, callSeq: "", inc: null, tone: "5-ton", dial: "", menu: null, lvl: 0, peak: 0,
     snd: true, lat: 42, netAcc: 0, log: [], seq: 1, star: 0, egg: 0, eggMsg: "",
   };
   const b = withLog(base, ts, "sys", "Simulatorn startad – ingen riktig radio är ansluten", {});
-  return withLog(b, ts, "sys", "Radion påslagen · " + chDesc(0), {});
+  return withLog(b, ts, "sys", "Radion är avstängd – tryck på strömknappen (PÅ/AV) för att starta", {});
 }
 
 function reduce(s: S, a: Action): S {
@@ -1002,6 +1002,7 @@ function MobLcd({ s }: { s: S }) {
   for (let i = 1; i <= 8; i++) bars.push(<i key={i} className={i / 8 <= s.lvl + 0.001 ? "on" : ""} style={{ height: (3 + i * 1.6) + "px" }} />);
   return (
     <div className={"mlcd" + (s.on ? " lit" : "")} aria-live="polite" aria-label={s.on ? "Display: kanal " + c.code + " " + fmtMhz(shown) + " MHz. " + info : "Display av"}>
+      {!s.on ? <span className="offhint">Tryck på PÅ/AV-knappen för att starta</span> : null}
       <div className="mlcd-in" style={{ opacity: s.on ? 1 : 0 }}>
         <div className="mlcd-top">
           <b className={w === 25 ? "" : "dim"}>H</b>
@@ -1107,8 +1108,13 @@ function MobilView({ x }: { x: Ctx }) {
 /* ───────── Hytera MD785 – vy ───────── */
 interface MdCtx { m: MS; mact: (a: MdAct) => void; mptt: (down: boolean) => void; snd: boolean }
 function MdLcd({ m }: { m: MS }) {
-  if (!m.on) return <div className="mdlcd off" aria-label="Display avstängd" />;
-  if (m.boot > 0) return <div className="mdlcd boot"><span className="mdsplash">Hytera</span><small>DIGITAL MOBILE RADIO</small></div>;
+  if (!m.on) return <div className="mdlcd off" aria-label="Display avstängd"><span className="offhint md">Håll inne strömknappen för att starta</span></div>;
+  if (m.boot > 0) return (
+    <div className="mdlcd boot" aria-label="Radioverket – Vi hör av oss.">
+      <div className="mdbs"><span className="bemb"><Image src={EMBLEM} alt="Radioverkets emblem" width="100%" ratio="1400/1400" /></span><svg className="mdblogo" viewBox="0 0 100 17" role="img" aria-label="Radioverket" preserveAspectRatio="xMidYMid meet"><text x="50" y="13" textAnchor="middle" textLength="98" lengthAdjust="spacingAndGlyphs">Radioverket</text></svg></div>
+      <small className="mdbslogan">Vi hör av oss.</small>
+    </div>
+  );
   const z = MD_ZONES[m.zone]; const c = z.ch[m.ch]; const blk = mdBlock(m.band, c);
   const bars = m.rx ? m.rssi : blk ? 0 : 1;
   const modeTxt = c.mode === "DMR" ? (c.rx === c.tx ? "DMO" : "DMR · RPT") : c.mode === "D-STAR" ? "D-STAR" : (c.rx === c.tx ? "ANALOG" : "ANALOG · RPT");
@@ -2092,6 +2098,8 @@ const CSS = [
   ".mdlcd.off{background:#0b0d0f;box-shadow:inset 0 0 0 .35cqw #050505}",
   ".mdlcd.boot{align-items:center;justify-content:center;background:linear-gradient(180deg,#0b4aa8,#06306f);color:#fff}",
   ".mdsplash{font-size:4.4cqw;font-weight:800;font-style:italic}.mdlcd.boot small{font-size:1.2cqw;letter-spacing:.2em;opacity:.85}",
+  ".mdlcd.boot{flex-direction:column;gap:.6cqw;background:radial-gradient(ellipse at 50% 40%,#1b2a44,#0a1220 75%);color:#fff}.mdbs{display:flex;align-items:center;justify-content:center;gap:1cqw;width:62%}.mdbs .bemb{width:4.2cqw;flex:0 0 auto;filter:grayscale(1) brightness(2.2)}.mdblogo{display:block;flex:1 1 auto;min-width:0;height:auto;overflow:visible}.mdblogo text{font-family:'Barlow',system-ui,sans-serif;font-weight:700;font-style:italic;font-size:14px;letter-spacing:.01em;fill:#f4f4f4}.mdlcd.boot .mdbslogan{font-size:1.7cqw;font-weight:500;font-style:italic;letter-spacing:.06em;opacity:.8;color:#cfd8e6}",
+  ".offhint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:4px 8px;pointer-events:none;font-family:'Barlow',system-ui,sans-serif;font-size:clamp(10px,7cqw,14px);font-weight:500;letter-spacing:.02em;line-height:1.25;color:rgba(170,190,150,.55);z-index:2}.offhint.md{font-size:clamp(9px,2.2cqw,15px);color:rgba(190,200,214,.5);max-width:100%}",
   ".mdl1{display:flex;align-items:center;gap:.8cqw;font-size:1.35cqw;font-weight:700;height:2.2cqw}",
   ".mdsig{display:inline-flex;align-items:flex-end;gap:.2cqw;height:1.8cqw}.mdsig i{width:.45cqw;background:#b9c1cc;display:block}.mdsig i.on{background:#0d1726}",
   ".mdic{padding:0 .3cqw;border:1px solid #6d7a8c;border-radius:.3cqw;line-height:1.3}.mdic.z{border-color:#0b5cad;color:#0b5cad}",
@@ -2166,6 +2174,7 @@ const CSS = [
   ".mdban{left:12px;right:22px;bottom:26px;font-size:14px;padding:4px 8px;border-radius:4px}",
   ".mdmenu{inset:28px 22px 8px 12px;font-size:14px}.mdmenu div{padding:1px 8px}",
   ".mdsplash{font-size:40px}.mdlcd.boot small{font-size:11px}",
+  ".mdbs{gap:8px;width:64%}.mdbs .bemb{width:34px}.mdlcd.boot .mdbslogan{font-size:14px}.offhint.md{font-size:12px}",
   ".mdP{gap:8px}.mdpk{height:42px;border-radius:10px;font-size:16px;box-shadow:0 3px 0 #070707}",
   ".mdL{flex-direction:row;justify-content:space-around;align-items:center;gap:8px}",
   ".mdknob{width:min(92px,24vw);max-width:none;box-shadow:0 4px 0 #030303,0 0 0 4px #0b0c0d,inset 0 0 0 3px #1d1e21}",
