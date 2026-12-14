@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radioverket Aurora m/26 — Eget interfacekort (Compute Module)</title>
+<meta name="description" content="Hobbyuppsättning nu med en radio (Aurora och Hytera MD785) med hårdvaru-squelch, och ett framtida koncept för ett eget kort med Compute Module.">
+<style>
+:root{--navy:#091424;--navy2:#0E223D;--navy3:#14305A;--line:#1F3A5F;--gold:#F7C922;--amber:#E89B1E;--blue:#0069B4;--ink:#F4F1E8;--mute:#A9BDD8;--mute2:#7F93AE}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--navy);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.6;font-size:16px}
+a{color:var(--gold)}
+a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.wrap{max-width:960px;margin:0 auto;padding:0 18px}
+header.top{background:radial-gradient(800px 400px at 80% 20%,var(--navy3) 0%,rgba(20,48,90,0) 70%),var(--navy);border-bottom:2px solid var(--gold)}
+header.top .wrap{padding-top:28px;padding-bottom:26px}
+.brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand img{height:54px;width:auto;max-width:100%}
+.eyebrow{color:var(--gold);letter-spacing:.14em;text-transform:uppercase;font-size:.78rem;font-weight:700}
+h1{font-size:clamp(1.5rem,4.5vw,2.2rem);line-height:1.2;margin:.3em 0 .2em}
+.lead{color:var(--mute);margin:0;max-width:62ch}
+nav.toc{margin:18px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+nav.toc a{color:var(--mute);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:.85rem}
+nav.toc a:hover{color:var(--gold);border-color:var(--gold)}
+main .wrap{padding-top:22px;padding-bottom:40px}
+section{margin:34px 0}
+h2{font-size:1.4rem;margin:0 0 12px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h2 span.n{color:var(--gold)}
+h3{font-size:1.12rem;margin:26px 0 10px;color:var(--gold)}
+.callout{background:var(--navy2);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:10px;padding:14px 16px;margin:14px 0}
+.callout strong.lbl{color:var(--gold)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:.92rem;min-width:520px}
+th,td{text-align:left;vertical-align:top;padding:9px 11px;border-bottom:1px solid var(--line)}
+th{background:var(--navy3);color:var(--gold);font-weight:600}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:600}
+mark.k{background:rgba(247,201,34,.16);color:var(--gold);padding:0 4px;border-radius:4px;font-weight:600}
+em.i{color:var(--mute)}
+.flow{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin:14px 0}
+.box{flex:1 1 150px;background:var(--navy2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:130px}
+.box b{display:block}
+.box small{color:var(--mute);display:block;line-height:1.35}
+.arrow{align-self:center;color:var(--gold);font-size:1.3rem;padding:0 2px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
+.metric{background:var(--navy2);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:10px;padding:14px 16px}
+.metric .v{font-size:1.5rem;font-weight:700;color:var(--gold)}
+.metric .l{font-weight:600}
+.metric .d{color:var(--mute);font-size:.88rem}
+ol li,ul li{margin:6px 0}
+.sources{columns:1;list-style:none;padding:0}
+.sources li{padding:8px 0;border-bottom:1px solid var(--line)}
+.sources .site{color:var(--mute);font-size:.85rem}
+footer{border-top:1px solid var(--line);color:var(--mute2);font-size:.85rem}
+footer .wrap{padding-top:16px;padding-bottom:26px}
+@media (max-width:600px){
+  .arrow{transform:rotate(90deg);width:100%;text-align:center}
+  .flow{flex-direction:column}
+  .box{flex:1 1 auto}
+  .brand img{height:44px}
+  table{font-size:.86rem}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <img src="logos/radioverket-v2-horiz-dark.png" alt="Radioverket Aurora m/26" width="300" height="54">
+      <div class="eyebrow">Verken.se · Teknisk rapport</div>
+    </div>
+    <h1>Radioverket Aurora m/26 — Eget interfacekort (Compute Module)</h1>
+    <p class="lead">Nu: hobbyuppsättning med en radio (Aurora och Hytera MD785) med hårdvaru-squelch. Framtid: eget kort med Compute Module för en till fyra radioapparater.</p>
+    <nav class="toc" aria-label="Innehåll">
+      <a href="#rattelse">Rättelse: squelch</a>
+      <a href="#nu">Del 1. Nu</a>
+      <a href="#aurora">Aurora</a>
+      <a href="#hytera">Hytera MD785</a>
+      <a href="#bom">Inköpslista</a>
+      <a href="#framtid">Del 2. Framtid</a>
+      <a href="#rek">Rekommendationer</a>
+      <a href="#kallor">Källor</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<div class="wrap">
+
+<section id="rattelse">
+  <h2>Rättelse: Auroran har squelch</h2>
+  <div class="callout"><strong class="lbl">Bekräftat av ägaren 2026-12-14.</strong> Auroran har en squelch-signal (carrier detect). Vi använder därför hårdvaru-squelch (COS) som första val för att veta när radion tar emot. Ljudnivå (VOX) är bara reserv. Vilken kontakt och pinne signalen ligger på, och dess nivå och polaritet, är <mark class="k">KONTROLLERA/mät</mark>. Den syns inte som egen pinne i installationsritningen vi har.</div>
+</section>
+
+<section id="nu">
+  <h2><span class="n">Del 1.</span> Nu: hobbyuppsättning med en radio</h2>
+  <p>Först i hobbyskala: en radio åt gången, med delar du redan har eller kan köpa billigt. Inget eget kretskort behövs ännu.</p>
+  <div class="flow" role="img" aria-label="Radio, kabel och isolering, USB-ljudgränssnitt, Raspberry Pi, webbpanel">
+    <div class="box"><b>Radio</b><small>Aurora eller Hytera MD785</small></div>
+    <div class="arrow" aria-hidden="true">⇄</div>
+    <div class="box"><b>Kabel och isolering</b><small>transformator, dämpsats, optokopplare</small></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="box"><b>USB-ljudgränssnitt</b><small>Comline-låda, AIOC eller Digirig</small></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="box"><b>Raspberry Pi</b><small>Radioverket pi-server</small></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="box"><b>Webbpanel</b><small>Radioverket</small></div>
+  </div>
+
+  <h3 id="aurora">Aurora (Ericsson Aurora / Niros TRX3001 B)</h3>
+  <p>Använd det du har: Comline-lådan (2 × RJ45 till radion, 2 × 3,5 mm för ljud, USB), Pi och ett USB-ljudkort med linje-in.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Funktion</th><th>Hobbylösning</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>RX-ljud från radion</td><td>Comline Line in till ljudkortets linje-in, gärna med 1:1-transformator</td><td>Nivå: <mark class="k">KONTROLLERA/mät</mark></td></tr>
+      <tr><td>TX-ljud till radion</td><td>Ljudkortets linje-ut via dämpsats till Comline Line out</td><td>Nivå: <mark class="k">KONTROLLERA/mät</mark></td></tr>
+      <tr><td>PTT</td><td>Via Comline/seriedata (COACH: Ton1 = MrsPtt) eller pin 3 på JS1/JS2</td><td>Polaritet: <mark class="k">KONTROLLERA/mät</mark></td></tr>
+      <tr><td>Squelch (COS)</td><td>Radion har signalen. Läs den via optokopplare till Pi:ns GPIO eller COS-ingång på AIOC/Digirig.</td><td>Pinne och kontakt: <mark class="k">KONTROLLERA/mät</mark>. Kandidater (<em class="i">inferens</em>): JS4 AUX 0–7, radions bakre kontakt eller seriedata</td></tr>
+      <tr><td>Reserv</td><td>VOX/ljudnivå i mjukvaran med debounce</td><td>Alltid med som fallback</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="hytera">Hytera MD785 (DMR-mobil)</h3>
+  <p>Pinnarna kommer från Hyteras egen ”MMP10 och MAP26 Interface Specification” v1.10 och från MD78X Service Manual. Pinnarna 3, 7, 8 och 12 stämmer i båda. Pin 16 (PTT) står bara i den äldre specen från 2012, så den ska <mark class="k">KONTROLLERA/mät</mark> på just din MD785. En annan pinlista på Digirig-forumet (PTT på pin 2) är markerad ”Need to confirm” av skribenten och stämmer inte med Hyteras dokument. Den använder vi inte.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>DB26-pin</th><th>Namn</th><th>Nivå</th><th>Användning</th></tr></thead>
+    <tbody>
+      <tr><td>2, 21</td><td>Ground</td><td>Jord</td><td>Gemensam jord</td></tr>
+      <tr><td>3</td><td>GP5_3 (Chan_Act)</td><td>5 V TTL, intern 4,7 kΩ pull-up, VOL under 0,3 V @10 mA</td><td>COS (kanal aktiv). Väljs i CPS. <mark class="k">KONTROLLERA/mät</mark> vilket val och vilken polaritet. Måste anpassas till 3,3 V.</td></tr>
+      <tr><td>7</td><td>TX Audio in</td><td>80 mV rms @1 kHz, justerbar 0–8 dB i CPS</td><td>TX-ljud. Gäller bara när extern PTT hålls nere.</td></tr>
+      <tr><td>8</td><td>RX Audio out</td><td>300 mV rms @1 kHz, last över 1 kΩ, justerbar 0–8 dB i CPS</td><td>RX-ljud</td></tr>
+      <tr><td>12</td><td>GP5_2 (Monitor)</td><td>5 V TTL</td><td>Monitor (valfri)</td></tr>
+      <tr><td>16</td><td>PRGM_IN_PTT</td><td>5 V TTL, aktiv låg, PTT som standard</td><td>PTT med öppen kollektor eller MOSFET mot jord. <mark class="k">KONTROLLERA/mät</mark>.</td></tr>
+      <tr><td>17</td><td>Audio Ground</td><td>Audiojord</td><td>Ljudreturer</td></tr>
+      <tr><td>4</td><td>SWB+</td><td>13,2 V ±15 %, max 1 A ut</td><td>Koppla inte till Pi eller ljudkort</td></tr>
+      <tr><td>10, 19, 11</td><td>USB D+, D−, USB-jord</td><td>USB</td><td>Programmering i CPS (kabel PC40)</td></tr>
+    </tbody>
+  </table></div>
+  <p>Radiodata (RigPix och Hytera): 136–174, 350–400, 400–470 eller 450–520 MHz beroende på version. DMR och analog FM. 13,6 V ±15 %. Mottagning 0,6–2 A, sändning upp till 12 A. Effekt 25 W finns men 45–50 W är vanligast. Hyteras ljudkabel PC43 är utgången (EOL), och PC40 är bara en USB-datakabel. Därför bygger vi en egen DB26-kabel. Kontakttypen är en 26-polig högdensitets-D-sub med 3 rader (<mark class="k">KONTROLLERA</mark> exakt typ innan beställning).</p>
+  <div class="callout"><strong class="lbl">Förslag på koppling (<em class="i">inferens</em>).</strong> Ljud via 1:1-transformator. TX-ljudet dämpas ungefär 12 gånger (1 V ger cirka 80 mV) och justeras efter mätning. PTT via optokopplare eller MOSFET mot pin 16. COS från pin 3 via optokopplare eller spänningsdelare från 5 V till 3,3 V. Testa mot konstlast innan något sänds mot antenn.</div>
+
+  <h3 id="bom">Inköpslista fas 1 (en radio)</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Del</th><th>Pris</th><th>Källa</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Raspberry Pi 5 2GB (bara om du saknar Pi)</td><td>979 SEK inkl. moms</td><td><a href="https://www.electrokit.com/raspberry-pi-5-2gb">Electrokit</a>, 128 st i lager</td><td>Källa</td></tr>
+      <tr><td>AIOC (USB-ljud, serie, PTT. HW 1.2 har COS-ingång)</td><td>26,99–33 USD, cirka 283–347 SEK</td><td><a href="https://bigtimeradio.us/product/aioc-cable-compact-serial-audio-interface/">bigtimeradio.us</a> och <a href="https://na6d.com/products/aioc-ham-radio-all-in-one-cable">NA6D</a></td><td>Källa</td></tr>
+      <tr><td>Alternativ: Digirig Mobile</td><td>54,95 USD, cirka 577 SEK</td><td><a href="https://digirig.net/product/digirig-mobile/">digirig.net</a></td><td>Källa</td></tr>
+      <tr><td>Alternativ: Digirig Lite</td><td>44,95 USD, cirka 472 SEK</td><td><a href="https://digirig.net/product/digirig-lite/">digirig.net</a></td><td>Källa</td></tr>
+      <tr><td>Ljudtransformator Triad TY-250P, 2 st</td><td>6,96 USD per st, cirka 146 SEK för två</td><td><a href="https://www.newark.com/triad-magnetics/ty-250p/audio-transformer/dp/78M7710">Newark</a> (angiven ledtid 19 veckor)</td><td>Källa</td></tr>
+      <tr><td>Hytera PC40 (bara för CPS-programmering)</td><td>22,85 EUR, cirka 258 SEK</td><td><a href="https://www.dmr24.com/en/hytera-db26-connector-data-cable-usb-port-pc40/ar500433">dmr24.com</a></td><td>Källa</td></tr>
+      <tr><td>DB26-kontakt med huv</td><td>100–200 SEK</td><td>—</td><td>Uppskattning</td></tr>
+      <tr><td>USB-isolator (ADuM3160-modul)</td><td>150–250 SEK</td><td>—</td><td>Uppskattning</td></tr>
+      <tr><td>Småkomponenter och låda</td><td>100–200 SEK</td><td>—</td><td>Uppskattning</td></tr>
+      <tr><td>microSD 64 GB</td><td>100–150 SEK</td><td>—</td><td>Uppskattning</td></tr>
+    </tbody>
+  </table></div>
+  <div class="metrics">
+    <div class="metric"><div class="v">ca 910–1 260 kr</div><div class="l">Fas 1, har redan Pi</div><div class="d">AIOC + 2 transformatorer (461 kr källbelagt) + uppskattade delar</div></div>
+    <div class="metric"><div class="v">ca 1 890–2 240 kr</div><div class="l">Fas 1 med ny Pi 5 2GB</div><div class="d">plus 979 kr</div></div>
+  </div>
+  <p>Räknat med AIOC till mittpris 315 kr. Digirig Mobile i stället för AIOC kostar cirka 262 kr mer. Frakt, tull och moms på USD-delar ingår inte. Kursen är 1 USD = 10,50 SEK och 1 EUR = 11,29 SEK.</p>
+</section>
+
+<section id="framtid">
+  <h2><span class="n">Del 2.</span> Framtid: eget kort med Compute Module (koncept)</h2>
+  <p>Det här är en idé för längre fram, inte något vi bygger nu. Först ett kort för en radio, sedan två till fyra på samma kort.</p>
+  <div class="flow" role="img" aria-label="Matning, Compute Module 5, USB-hubb och kodekar, isolering, watchdog, radiokontakter">
+    <div class="box"><b>Matning 10,8–15,6 V</b><small>backskydd, TVS, DC-DC till 5 V</small></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="box"><b>Compute Module 5</b><small>eMMC, utan trådlöst</small></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="box"><b>USB-hubb och kodekar</b><small>en ljudkodek per radio</small></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="box"><b>Isolering per kanal</b><small>transformatorer, optokopplare</small></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="box"><b>Radiokontakt 1</b><small>RJ45 eller DB26</small></div>
+    <div class="box"><b>Radiokontakt 2–4</b><small>samma modul</small></div>
+  </div>
+  <p><em class="i">Hårdvaru-watchdog: släpper PTT om Pi hänger sig.</em></p>
+
+  <h3 id="cm">CM5 eller CM4?</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th></th><th>CM5</th><th>CM4</th></tr></thead>
+    <tbody>
+      <tr><td>Processor</td><td>BCM2712, 4 × A76 @ 2,4 GHz</td><td>BCM2711</td></tr>
+      <tr><td>Produceras till minst</td><td>januari 2036</td><td>januari 2034</td></tr>
+      <tr><td>Lista 2GB Lite / 2GB + 16GB eMMC (USD, exkl. moms)</td><td>67,50 / 92,50</td><td>57,50 / 82,50</td></tr>
+      <tr><td>Lista 4GB Lite (USD)</td><td>100</td><td>90</td></tr>
+      <tr><td>Gränssnitt</td><td>2 × USB 3.0, 1 × USB 2.0, PCIe Gen2 x1, I2S, upp till 5 UART, 30 GPIO</td><td>1 × USB 2.0, PCIe Gen2 x1, 28 GPIO</td></tr>
+      <tr><td>Matning / temperatur</td><td>5 V / −20…+85 °C</td><td>5 V / −20…+85 °C (ET-varianter −40 °C)</td></tr>
+      <tr><td>Butikspris</td><td>CM5 Lite 4GB: 1 249 SEK inkl. moms, slut i lager (<a href="https://www.electrokit.com/raspberry-pi-compute-module-5-lite-4gb-cm5-1">Electrokit</a>). 16GB Lite: 413,90 EUR (<a href="https://geizhals.de/raspberry-pi-compute-module-5-16gb-sc1574-a3405648.html">Geizhals</a>)</td><td>Lite 2GB från 63,50 EUR (<a href="https://geizhals.at/raspberry-pi-compute-module-4-lite-v50682.html">Geizhals</a>)</td></tr>
+    </tbody>
+  </table></div>
+  <p>Minnespriserna har skenat 2026: Pi 5 16GB kostar 385 USD (<a href="https://www.engadget.com/2332116/raspberry-pi-5-price-increase/">Engadget</a> 2026-12-05). Rekommendation: CM5 (längre livslängd, fler USB-portar), minsta RAM som räcker (2 GB räcker troligen, <em class="i">inferens</em>) och eMMC-variant för driftsäkerhet. Lite med SD-kort räcker på labbet.</p>
+
+  <h3 id="kanal">Vad varje radiokanal behöver (förslag, <em class="i">inferens</em>)</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Del</th><th>Förslag</th></tr></thead>
+    <tbody>
+      <tr><td>Ljud in och ut</td><td>Galvaniskt isolerat med transformator (TY-250P-klass, 1,5 kV) eller isolerad kodek, plus dämpsats per radio</td></tr>
+      <tr><td>Ljudkodek</td><td>USB-kodek (CM108/CM119-klass) per radio via USB-hubb i första versionen. I2S-kodek senare om fler kanaler eller lägre fördröjning behövs.</td></tr>
+      <tr><td>PTT</td><td>Optokopplare eller MOSFET (öppen kollektor). Hårdvaru-timeout och watchdog som släpper PTT om Pi hänger sig.</td></tr>
+      <tr><td>Squelch (COS) in</td><td>Optokopplare med nivåanpassning. Aurora: pinne <mark class="k">KONTROLLERA/mät</mark>. Hytera: DB26 pin 3 (5 V TTL).</td></tr>
+      <tr><td>GPIO och serie/CAT</td><td>TTL och RS-232 per radio, valbart med jumper</td></tr>
+      <tr><td>Kontakt</td><td>Utbytbar modul per radio: RJ45 för Aurora, HD-D-sub 26 för Hytera, mini-DIN eller K1 för andra</td></tr>
+      <tr><td>Matning</td><td>10,8–15,6 V in (Hyteras 13,6 V ±15 % = 11,6–15,6 V ryms), backskydd, TVS, säkring, DC-DC till 5 V. Radion matas separat.</td></tr>
+      <tr><td>EMC och RF</td><td>Jordplan, ferriter och filter på alla kablar, skärmade kontakter, metallåda. Sändare på 25–50 W intill kräver extra RF-skydd på ljud- och PTT-linjer.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="vag">Väg dit: prototyp, kort, tillverkning</h3>
+  <ol>
+    <li>Bänkprototyp: Pi 5 eller <a href="https://www.electrokit.com/raspberry-pi-compute-module-5-io-board">CM5 IO Board</a> (259 SEK, Electrokit, 29 st i lager) tillsammans med AIOC eller Digirig och en egen DB26-kabel.</li>
+    <li>Design i KiCad (stabil version 10.0.9, 2026-12-12). Raspberry Pi publicerar <a href="https://rpltd.co/cm5io-design-files">CM5 IO-kortets designfiler</a> som referens (KiCad, revision 2, uppdaterad 2025-10-06), och det finns öppna KiCad-bibliotek för CM5.</li>
+    <li>Tillverkning och montering hos <a href="https://jlcpcb.com/help/article/pcb-assembly-price">JLCPCB</a>. Economic PCBA: setup 8,18 USD, stencil 1,53 USD och 0,0016 USD per SMT-led. Standard PCBA: setup 25,56 USD (enkelsidigt) eller 51,12 USD (dubbelsidigt). PCBWay är ett alternativ.</li>
+    <li>Första kortet med en radiokanal. Därefter 2–4 kanaler på samma kort.</li>
+  </ol>
+
+  <h3 id="ce">CE och försäljning (<em class="i">inferens</em>, verifiera med ackrediterat labb)</h3>
+  <ul>
+    <li>Kortet sänder inte själv. Sannolikt gäller EMC-direktivet 2014/30/EU (harmoniserade standarder, teknisk dokumentation, EU-försäkran och CE-märkning) samt RoHS och WEEE.</li>
+    <li>Radiodirektivet (RED) gäller sannolikt inte kortet i sig, men trådlösa Pi-varianter har en inbyggd radio. Välj varianter utan trådlöst.</li>
+    <li>Raspberry Pi kräver att modulen matas från en begränsad strömkälla (PS2 enligt IEC 62368-1).</li>
+    <li>Testa kombinationen med 25–50 W sändare i ett EMC-labb innan försäljning.</li>
+  </ul>
+</section>
+
+<section id="rek">
+  <h2>Rekommendationer och frågor</h2>
+  <ol>
+    <li>Använd squelch (COS) som första val för RX-detektering. Hitta Auroras signal med multimeter innan något köps.</li>
+    <li>Fas 1: AIOC eller Digirig plus Pi. Inget eget kretskort nu.</li>
+    <li>Hytera: bygg en egen DB26-kabel med pin 3 (COS), 7, 8, 16 och 2/17, och bekräfta mot din radio.</li>
+    <li>Spara CM-kortet som koncept. Börja med CM5 IO Board på labbet.</li>
+    <li>Välj CM5 med eMMC och utan trådlöst när det blir aktuellt.</li>
+  </ol>
+  <h3>Frågor</h3>
+  <ol>
+    <li>Vilken Aurora-kontakt och pinne bär squelch (JS1–JS4 eller bakre kontakten)? Vilken nivå och polaritet?</li>
+    <li>Finns CPS-programvaran och en PC40-kabel till MD785? Vilket frekvensband och vilken effekt har just den radion?</li>
+    <li>Vilken Pi-modell används idag?</li>
+    <li>Börja med Hytera-kabeln eller med att mäta Auroras squelch?</li>
+  </ol>
+</section>
+
+<section id="kallor">
+  <h2>Källor</h2>
+  <ul class="sources">
+    <li><a href="https://datasheets.raspberrypi.com/cm5/cm5-product-brief.pdf">Raspberry Pi CM5 product brief</a> <span class="site">· datasheets.raspberrypi.com</span></li>
+    <li><a href="https://datasheets.raspberrypi.com/cm4/cm4-product-brief.pdf">Raspberry Pi CM4 product brief</a> <span class="site">· datasheets.raspberrypi.com</span></li>
+    <li><a href="https://rpltd.co/cm5io-design-files">CM5 IO Board design files</a> <span class="site">· Raspberry Pi</span></li>
+    <li><a href="https://www.electrokit.com/raspberry-pi-compute-module-5-io-board">CM5 IO Board</a> <span class="site">· Electrokit</span></li>
+    <li><a href="https://www.electrokit.com/raspberry-pi-5-2gb">Raspberry Pi 5 2GB</a> <span class="site">· Electrokit</span></li>
+    <li><a href="https://www.electrokit.com/raspberry-pi-compute-module-5-lite-4gb-cm5-1">CM5 Lite 4GB</a> <span class="site">· Electrokit</span></li>
+    <li><a href="https://geizhals.de/raspberry-pi-compute-module-5-16gb-sc1574-a3405648.html">CM5 16GB, prisjämförelse</a> <span class="site">· Geizhals</span></li>
+    <li><a href="https://www.engadget.com/2332116/raspberry-pi-5-price-increase/">Why the Raspberry Pi 5 now costs three times its launch price</a> <span class="site">· Engadget</span></li>
+    <li><a href="https://groups.io/g/repeater-builder/attachment/205285/1/Hytera%20DMR%20Mobile%20MMP10%20_%20MAP26%20Interface%20Specification.pdf">Hytera MMP10 and MAP26 Interface Specification v1.10</a> <span class="site">· groups.io</span></li>
+    <li><a href="https://manuals.plus/hytera/md-78x-g-two-way-handheld-radios-manual">Hytera MD78x interface and connector specifications</a> <span class="site">· manuals.plus</span></li>
+    <li><a href="https://www.rigpix.com/protrx/hytera_md785.htm">Hytera MD785 specifikation</a> <span class="site">· RigPix</span></li>
+    <li><a href="https://hytera.com/eu/products/cables/pc43">Hytera PC43 (utgången)</a> <span class="site">· Hytera EU</span></li>
+    <li><a href="https://www.dmr24.com/en/hytera-db26-connector-data-cable-usb-port-pc40/ar500433">Hytera PC40</a> <span class="site">· dmr24</span></li>
+    <li><a href="https://github.com/skuep/AIOC">AIOC på GitHub</a> <span class="site">· GitHub</span></li>
+    <li><a href="https://bigtimeradio.us/product/aioc-cable-compact-serial-audio-interface/">AIOC monterad</a> <span class="site">· bigtimeradio.us</span></li>
+    <li><a href="https://na6d.com/products/aioc-ham-radio-all-in-one-cable">AIOC</a> <span class="site">· NA6D</span></li>
+    <li><a href="https://digirig.net/product/digirig-mobile/">Digirig Mobile</a> <span class="site">· digirig.net</span></li>
+    <li><a href="https://digirig.net/product/digirig-lite/">Digirig Lite</a> <span class="site">· digirig.net</span></li>
+    <li><a href="https://www.newark.com/triad-magnetics/ty-250p/audio-transformer/dp/78M7710">Triad TY-250P</a> <span class="site">· Newark</span></li>
+    <li><a href="https://jlcpcb.com/help/article/pcb-assembly-price">PCB Assembly Cost</a> <span class="site">· JLCPCB</span></li>
+    <li><a href="https://www.kicad.org/blog/2026/12/KiCad-10.0.9-Release/">KiCad 10.0.9</a> <span class="site">· kicad.org</span></li>
+    <li><a href="https://cenitia.com/library/emc-directive-2014-30-eu-guide">EMC Directive 2014/30/EU guide</a> <span class="site">· Cenitia</span></li>
+  </ul>
+</section>
+
+</div>
+</main>
+<footer><div class="wrap">Radioverket Aurora m/26 · Verken.se · Framtagen 2026-12-14. Priser exkl. frakt, tull och import-moms om inget annat anges. Allt som är gissning är markerat <em>inferens</em>; allt som måste mätas är markerat KONTROLLERA/mät.</div></footer>
+</body>
+</html>
