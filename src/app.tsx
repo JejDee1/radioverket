@@ -292,6 +292,108 @@ const GNOTE: Record<Grp, string> = {
   MA: "Marin VHF 156–162 MHz kräver C54/TRX3001 C-hårdvara (146–174 MHz). Aurora med TRX3001 B täcker 68–88 MHz, så de här kanalerna är bara simulerade. Kanal 70, 87B, 88B (DSC/AIS) och ASM 2027/2028 ingår inte. Sändning kräver tillstånd och behörigt certifikat.",
 };
 const WHO = ["Centralen", "Lastbil 7", "Åkeri 14", "Hamnen", "Bil 22", "Lagret"];
+
+/* ───────── Hytera MD785 (andra radiomodellen) ─────────
+   Källor: Hytera MD785/MD785G-broschyr (20101027R2V1), Hytera MD785 Owner's Manual, rigpix.com,
+   Hytera "DMR Mobile MMP10 & MAP26 Interface Specification" R1.10. Se docs/HYTERA_MD785.md.
+   Kanalbanken återanvänder verkliga frekvenser ur Aurora-banken (marin VHF + repeatrar) – inga påhittade frekvenser. */
+type MdBand = "VHF" | "UHF1" | "UHF3";
+type MdMode = "DMR" | "FM" | "D-STAR";
+interface MdCh { alias: string; info: string; rx: number; tx: number; mode: MdMode; note: string }
+interface MdZone { name: string; ch: MdCh[] }
+const MD_BANDS: Record<MdBand, [number, number]> = { VHF: [136, 174], UHF1: [400, 470], UHF3: [350, 400] };
+const MD_BAND_LIST: MdBand[] = ["VHF", "UHF1", "UHF3"];
+function mdModeOf(m: string): MdMode { if (m === "DMR") return "DMR"; if (m.indexOf("D-Star") === 0) return "D-STAR"; return "FM"; }
+const MD_ZONES: MdZone[] = (() => {
+  const zones: MdZone[] = [];
+  const rp = (band: string): MdCh[] => REPEATERS.filter((r) => r.band === band).map((r) => ({
+    alias: r.call, info: r.place, rx: r.out, tx: r.inp, mode: mdModeOf(r.mode),
+    note: r.mode + (r.tone ? " · " + r.tone : ""),
+  }));
+  zones.push({ name: "2 m REPEATRAR", ch: rp("2 m VHF") });
+  zones.push({ name: "70 cm REPEATRAR", ch: rp("70 cm UHF") });
+  const marine: MdCh[] = MARINE.map((m) => ({ alias: "MARIN " + m[0], info: m[3].split(" · ")[0].split(" (")[0], rx: m[2], tx: m[1], mode: "FM" as MdMode, note: m[4] || (m[5] === 1 ? "max 1 W" : "") }));
+  marine.push({ alias: "FRITID L1", info: "Mellan fartyg (Norden)", rx: 155.5, tx: 155.5, mode: "FM", note: "" });
+  marine.push({ alias: "FRITID L2", info: "Mellan fartyg (Norden)", rx: 155.525, tx: 155.525, mode: "FM", note: "" });
+  marine.push({ alias: "FRITID L3", info: "Mellan fartyg (FI, IS, NO)", rx: 155.65, tx: 155.65, mode: "FM", note: "" });
+  for (let i = 0; i < marine.length; i += 16) zones.push({ name: "MARIN " + (i / 16 + 1), ch: marine.slice(i, i + 16) });
+  zones.push({ name: "UTANFÖR BAND", ch: [
+    { alias: "AURORA K1", info: "69 MHz landmobil", rx: 69.0125, tx: 69.0125, mode: "FM", note: "Aurora-kanal – MD785 täcker inte 68–88 MHz" },
+    { alias: "4 M AMATÖR", info: "70,1375 MHz", rx: 70.1375, tx: 70.1375, mode: "FM", note: "Kräver PTS-specialtillstånd" },
+    { alias: "SK6AG 6 m", info: "Göteborg, Guldheden", rx: 51.87, tx: 51.27, mode: "FM", note: "6 m repeater" },
+  ] });
+  return zones;
+})();
+const MD_MENU = ["ZON", "EFFEKT", "MONITOR", "SKANNING", "BANDVERSION", "OM RADION"];
+function mdIn(b: MdBand, f: number): boolean { const r = MD_BANDS[b]; return f >= r[0] && f <= r[1]; }
+function mdBlock(band: MdBand, c: MdCh): string {
+  if (!mdIn(band, c.rx) || !mdIn(band, c.tx)) return "UTANFÖR BAND " + MD_BANDS[band][0] + "–" + MD_BANDS[band][1] + " MHz";
+  if (c.mode === "D-STAR") return "D-STAR STÖDS EJ";
+  return "";
+}
+interface MS {
+  on: boolean; boot: number; zone: number; ch: number; vol: number; knob: "vol" | "ch"; knobT: number;
+  band: MdBand; hi: boolean; mon: boolean; scan: boolean; scanT: number; emerg: boolean; menu: number | null;
+  ptt: boolean; txMs: number; rx: { who: string; left: number } | null; msg: string; msgT: number; rssi: number;
+}
+type MdAct =
+  | { type: "power" } | { type: "knobTurn"; d: number } | { type: "knobPress" } | { type: "chStep"; d: number }
+  | { type: "zoneStep"; d: number } | { type: "ok" } | { type: "back" } | { type: "updown"; d: number }
+  | { type: "hi" } | { type: "mon" } | { type: "scan" } | { type: "emerg" } | { type: "band"; b: MdBand }
+  | { type: "pttDown" } | { type: "pttUp" } | { type: "incoming"; who: string; ms: number } | { type: "tick"; dt: number; r: number } | { type: "msg"; m: string };
+function mdInit(): MS {
+  return { on: true, boot: 0, zone: 0, ch: 0, vol: 8, knob: "vol", knobT: 0, band: "VHF", hi: true, mon: false, scan: false, scanT: 0, emerg: false, menu: null, ptt: false, txMs: 0, rx: null, msg: "", msgT: 0, rssi: 0 };
+}
+function mdCur(s: MS): MdCh { return MD_ZONES[s.zone].ch[s.ch]; }
+function mdMsg(s: MS, m: string, ms?: number): MS { return { ...s, msg: m, msgT: ms ?? 1800 }; }
+function mdReduce(s: MS, a: MdAct): MS {
+  if (a.type === "tick") {
+    let n = s;
+    if (n.boot > 0) n = { ...n, boot: Math.max(0, n.boot - a.dt) };
+    if (n.msgT > 0) n = { ...n, msgT: Math.max(0, n.msgT - a.dt), msg: n.msgT - a.dt <= 0 ? "" : n.msg };
+    if (n.knobT > 0) { const t = n.knobT - a.dt; n = { ...n, knobT: Math.max(0, t), knob: t <= 0 ? "vol" : n.knob }; }
+    if (n.ptt) n = { ...n, txMs: n.txMs + a.dt };
+    if (n.rx) { const left = n.rx.left - a.dt; n = { ...n, rx: left > 0 ? { ...n.rx, left } : null, rssi: left > 0 ? 3 + Math.floor(a.r * 3) : 0 }; }
+    if (n.on && n.scan && !n.rx && !n.ptt) {
+      const t = n.scanT + a.dt;
+      if (t > 450) { const z = MD_ZONES[n.zone].ch; n = { ...n, scanT: 0, ch: (n.ch + 1) % z.length }; } else n = { ...n, scanT: t };
+    }
+    return n;
+  }
+  if (a.type === "power") return s.on ? { ...s, on: false, ptt: false, rx: null, menu: null, emerg: false, scan: false } : { ...s, on: true, boot: 1400, msg: "", msgT: 0 };
+  if (!s.on) return s;
+  if (a.type === "msg") return mdMsg(s, a.m);
+  if (a.type === "band") return mdMsg({ ...s, band: a.b }, "BANDVERSION " + a.b);
+  if (a.type === "pttDown") { const b = mdBlock(s.band, mdCur(s)); if (b) return mdMsg(s, b, 2200); return { ...s, ptt: true, txMs: 0, rx: null, scan: false, menu: null }; }
+  if (a.type === "pttUp") return { ...s, ptt: false };
+  if (s.ptt && a.type !== "emerg") return s;
+  switch (a.type) {
+    case "knobPress": return { ...s, knob: s.knob === "vol" ? "ch" : "vol", knobT: s.knob === "vol" ? 5000 : 0 };
+    case "knobTurn":
+      if (s.knob === "ch") return mdReduce({ ...s, knobT: 5000 }, { type: "chStep", d: a.d });
+      { const v = Math.max(0, Math.min(15, s.vol + a.d)); return mdMsg({ ...s, vol: v }, "VOLYM " + v, 1200); }
+    case "chStep": { const z = MD_ZONES[s.zone].ch; return { ...s, ch: (s.ch + a.d + z.length) % z.length, rx: null }; }
+    case "zoneStep": { const zi = (s.zone + a.d + MD_ZONES.length) % MD_ZONES.length; return mdMsg({ ...s, zone: zi, ch: 0, rx: null }, "ZON " + (zi + 1) + ": " + MD_ZONES[zi].name); }
+    case "updown": if (s.menu !== null) return { ...s, menu: (s.menu + a.d + MD_MENU.length) % MD_MENU.length }; return mdReduce(s, { type: "chStep", d: a.d });
+    case "ok":
+      if (s.menu === null) return { ...s, menu: 0 };
+      switch (s.menu) {
+        case 0: return mdReduce(s, { type: "zoneStep", d: 1 });
+        case 1: return mdMsg({ ...s, hi: !s.hi }, s.hi ? "EFFEKT: LÅG" : "EFFEKT: HÖG");
+        case 2: return mdMsg({ ...s, mon: !s.mon }, s.mon ? "MONITOR AV" : "MONITOR PÅ");
+        case 3: return mdMsg({ ...s, scan: !s.scan }, s.scan ? "SKANNING AV" : "SKANNING PÅ");
+        case 4: { const b = MD_BAND_LIST[(MD_BAND_LIST.indexOf(s.band) + 1) % MD_BAND_LIST.length]; return mdMsg({ ...s, band: b }, "BANDVERSION " + b); }
+        default: return mdMsg(s, "HYTERA MD785 · SIMULERAD", 2400);
+      }
+    case "back": if (s.emerg) return mdMsg({ ...s, emerg: false }, "NÖDLARM AVBRUTET"); return { ...s, menu: null };
+    case "hi": return mdMsg({ ...s, hi: !s.hi }, s.hi ? "EFFEKT: LÅG" : "EFFEKT: HÖG");
+    case "mon": return mdMsg({ ...s, mon: !s.mon }, s.mon ? "MONITOR AV" : "MONITOR PÅ");
+    case "scan": return mdMsg({ ...s, scan: !s.scan }, s.scan ? "SKANNING AV" : "SKANNING PÅ");
+    case "emerg": return s.emerg ? mdMsg({ ...s, emerg: false }, "NÖDLARM AVBRUTET") : { ...s, emerg: true, menu: null };
+    case "incoming": { const c = mdCur(s); if (mdBlock(s.band, c) && !mdIn(s.band, c.rx)) return mdMsg(s, "INGEN MOTTAGNING – UTANFÖR BAND"); return { ...s, rx: { who: a.who, left: a.ms }, scan: false }; }
+  }
+  return s;
+}
 const MENU = ["UTEFFEKT", "CTCSS", "BRUSSPÄRR", "ANROPSTYP", "GRUPP", "1750 HZ"];
 const GRP_ORDER: Grp[] = ["K25", "K5", "AK", "AM", "MA", "RP"];
 function fmtMhz(m: number): string {
@@ -610,7 +712,7 @@ const sfx = {
 const DT_OF: Record<string, string> = { Pu: "A", Pd: "B", Sq: "C", X: "D", T1: "A", T2: "B", Hs: "#", Ent: "*", E: "*", F: "#" };
 
 /* ───────── Gemensamma byggstenar ───────── */
-type View = "mobil" | "hand" | "rv";
+type View = "mobil" | "hand" | "md" | "rv";
 type Night = "ng" | "no";
 interface Ctx { s: S; act: (a: Action) => void; pressKey: (k: string) => void; pttPress: (down: boolean) => void; simulate: () => void }
 
@@ -982,6 +1084,133 @@ function MobilView({ x }: { x: Ctx }) {
           </div>
         </div>
         <div className="mhint">Handmikrofon i uttaget till vänster · håll <b>SÄND</b> eller <b>Mellanslag</b> · skriv kanalnummer + <b>↵</b> (3+ siffror = anrop) · M = meny · ratten: klick = volym, mushjul = kanal</div>
+      </div>
+    </div>
+  );
+}
+
+
+/* ───────── Hytera MD785 – vy ───────── */
+interface MdCtx { m: MS; mact: (a: MdAct) => void; mptt: (down: boolean) => void; snd: boolean }
+function MdLcd({ m }: { m: MS }) {
+  if (!m.on) return <div className="mdlcd off" aria-label="Display avstängd" />;
+  if (m.boot > 0) return <div className="mdlcd boot"><span className="mdsplash">Hytera</span><small>DIGITAL MOBILE RADIO</small></div>;
+  const z = MD_ZONES[m.zone]; const c = z.ch[m.ch]; const blk = mdBlock(m.band, c);
+  const bars = m.rx ? m.rssi : blk ? 0 : 1;
+  const modeTxt = c.mode === "DMR" ? (c.rx === c.tx ? "DMO" : "DMR · RPT") : c.mode === "D-STAR" ? "D-STAR" : (c.rx === c.tx ? "ANALOG" : "ANALOG · RPT");
+  const pos = z.ch.length > 1 ? m.ch / (z.ch.length - 1) : 0;
+  return (
+    <div className={"mdlcd" + (m.ptt ? " tx" : m.rx ? " rx" : "") + (m.emerg ? " em" : "")} aria-live="polite">
+      <div className="mdl1">
+        <span className="mdsig" aria-label={"Signal " + bars}>{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < bars ? "on" : ""} style={{ height: (30 + i * 17) + "%" }} />)}</span>
+        <span className="mdic">{m.knob === "ch" ? "CH" : "🔊"}</span>
+        <span className="mdic">{m.hi ? "H" : "L"}</span>
+        {m.scan ? <span className="mdic">SCAN</span> : null}
+        {m.mon ? <span className="mdic">MON</span> : null}
+        <span style={{ flex: 1 }} />
+        <span className="mdic z">Z{m.zone + 1}</span>
+      </div>
+      <div className="mdl2">{modeTxt}<span className="mdzn">{z.name}</span></div>
+      <div className="mdbig">{c.alias}</div>
+      <div className="mdmid">{m.ptt ? "SÄNDER" + (c.mode === "DMR" ? " · TS" : "") : m.rx ? "RX: " + m.rx.who : c.info}</div>
+      <div className="mdl4">RX {fmtMhz(c.rx)}{c.tx !== c.rx ? " · TX " + fmtMhz(c.tx) : ""}</div>
+      <span className="mdwm">{c.mode === "DMR" ? "DMR" : c.mode === "D-STAR" ? "D★" : "FM"}</span>
+      <span className="mdscr"><i style={{ top: (pos * 78) + "%" }} /></span>
+      {m.menu !== null ? (
+        <div className="mdmenu">{MD_MENU.map((t, i) => <div key={t} className={i === m.menu ? "on" : ""}>{t}{i === 1 ? ": " + (m.hi ? "HÖG" : "LÅG") : i === 2 ? ": " + (m.mon ? "PÅ" : "AV") : i === 3 ? ": " + (m.scan ? "PÅ" : "AV") : i === 4 ? ": " + m.band : i === 0 ? ": " + (m.zone + 1) : ""}</div>)}</div>
+      ) : null}
+      {m.emerg ? <div className="mdban em">NÖDLARM</div> : m.msg ? <div className="mdban">{m.msg}</div> : blk && !m.rx ? <div className="mdban warn">{blk}</div> : null}
+    </div>
+  );
+}
+function Md785View({ x }: { x: MdCtx }) {
+  const { m, mact, mptt } = x;
+  const pwT = useRef<number | null>(null);
+  const deg = -140 + (m.vol / 15) * 280;
+  const pwDown = () => { if (m.on) { mact({ type: "power" }); return; } pwT.current = window.setTimeout(() => { pwT.current = null; mact({ type: "power" }); }, 600); };
+  const pwUp = () => { if (pwT.current !== null) { clearTimeout(pwT.current); pwT.current = null; mact({ type: "msg", m: "HÅLL FÖR ATT SLÅ PÅ" }); } };
+  const knobClick = (e: MouseEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect(); const fx = (e.clientX - r.left) / r.width;
+    if (fx < 0.35) mact({ type: "knobTurn", d: -1 }); else if (fx > 0.65) mact({ type: "knobTurn", d: 1 }); else mact({ type: "knobPress" });
+  };
+  const hold = {
+    onPointerDown: () => mptt(true), onPointerUp: () => mptt(false),
+    onPointerLeave: () => { if (m.ptt) mptt(false); }, onPointerCancel: () => mptt(false),
+    onContextMenu: (e: SyntheticEvent) => e.preventDefault(),
+  };
+  const led = m.ptt ? " tx" : m.emerg ? " em" : m.rx ? " rx" : m.on ? " idle" : "";
+  return (
+    <div className={"mdv" + (m.on ? "" : " offp")}>
+      <div className="mdstage">
+        <div className="mdmicwrap">
+          <svg className="mdcord" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M100 8 C 80 8, 76 20, 70 24 S 58 14, 52 22 S 42 34, 36 28 S 26 18, 20 30 S 14 50, 10 60" fill="none" stroke="#050505" strokeWidth="4" strokeLinecap="round" />
+          </svg>
+          <div className={"mdmic" + (m.ptt ? " tx" : "")}>
+            <button className="mdmtop" title="Programmerbar knapp på handmikrofonen (i simulatorn: monitor)" aria-label="Mikrofonens orange knapp – monitor" onClick={() => mact({ type: "mon" })} />
+            <div className="mdgrill" aria-hidden="true" />
+            <span className="mdmlogo">Hytera</span>
+            <button className={"mdptt" + (m.ptt ? " tx" : "")} style={{ touchAction: "none" }} aria-label="PTT på handmikrofonen – håll för att sända (eller Mellanslag)" {...hold}><span>{m.ptt ? "SÄNDER" : "PTT"}</span></button>
+          </div>
+        </div>
+        <div className="mdunit">
+          <div className="mdbr" aria-hidden="true"><i className="l" /><i className="r" /></div>
+          <div className="mdbody">
+            <div className="mdribs" aria-hidden="true" />
+            <span className="mdmodel">MD785</span>
+            <div className="mdface">
+              <div className="mdL">
+                <div className="mdknob" role="slider" tabIndex={0} aria-label={m.knob === "ch" ? "Kanalväljare" : "Volym"} aria-valuemin={0} aria-valuemax={15} aria-valuenow={m.vol}
+                  title="Volym/kanalväljare: klick vänster/höger = vrid, klick mitten = växla volym/kanal, mushjul = vrid"
+                  onClick={knobClick} onWheel={(e) => mact({ type: "knobTurn", d: e.deltaY < 0 ? 1 : -1 })}
+                  onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowRight") mact({ type: "knobTurn", d: 1 }); if (e.key === "ArrowDown" || e.key === "ArrowLeft") mact({ type: "knobTurn", d: -1 }); if (e.key === "Enter") mact({ type: "knobPress" }); }}>
+                  <span className="mdkptr" style={{ transform: "rotate(" + deg + "deg)" }} />
+                  <span className={"mdkmode" + (m.knob === "ch" ? " ch" : "")}>{m.knob === "ch" ? "CH" : "VOL"}</span>
+                </div>
+                <button className={"mdemg" + (m.emerg ? " on" : "")} title="Nödknapp (Emergency)" aria-label="Nödknapp" onClick={() => mact({ type: "emerg" })}><span>△</span></button>
+                <div className="mdjack" aria-hidden="true"><i /></div>
+              </div>
+              <div className="mdC"><MdLcd m={m} /></div>
+              <div className="mdP">
+                <button className="mdpk" title="P1 – Zon ned" onClick={() => mact({ type: "zoneStep", d: -1 })}>P1</button>
+                <button className="mdpk" title="P2 – Zon upp" onClick={() => mact({ type: "zoneStep", d: 1 })}>P2</button>
+                <button className={"mdpk" + (m.hi ? "" : " on")} title="P3 – Effekt hög/låg" onClick={() => mact({ type: "hi" })}>P3</button>
+                <button className={"mdpk" + (m.scan ? " on" : "")} title="P4 – Skanning" onClick={() => mact({ type: "scan" })}>P4</button>
+              </div>
+              <div className="mdN">
+                <div className="mdrock">
+                  <button title="Upp" aria-label="Upp" onClick={() => mact({ type: "updown", d: -1 })}>▲</button>
+                  <button title="Ned" aria-label="Ned" onClick={() => mact({ type: "updown", d: 1 })}>▼</button>
+                </div>
+                <div className="mdnavc">
+                  <button className="mdkey red" title="Tillbaka / avbryt" aria-label="Tillbaka" onClick={() => mact({ type: "back" })}>↩</button>
+                  <div className="mdpad">
+                    <button className="u" aria-label="Navigering upp" onClick={() => mact({ type: "updown", d: -1 })}>▴</button>
+                    <button className="l" aria-label="Navigering vänster – zon ned" onClick={() => mact({ type: "zoneStep", d: -1 })}>◂</button>
+                    <button className="ok" aria-label="OK / Meny" onClick={() => mact({ type: "ok" })}>OK</button>
+                    <button className="r" aria-label="Navigering höger – zon upp" onClick={() => mact({ type: "zoneStep", d: 1 })}>▸</button>
+                    <button className="d" aria-label="Navigering ned" onClick={() => mact({ type: "updown", d: 1 })}>▾</button>
+                  </div>
+                  <button className="mdkey grn" title="Programmerbar (i simulatorn: monitor)" aria-label="Grön knapp – monitor" onClick={() => mact({ type: "mon" })}>✓</button>
+                </div>
+              </div>
+              <div className="mdR">
+                <div className="mdtop">
+                  <button className={"mdpwr" + (m.on ? " on" : "")} title={m.on ? "Strömbrytare – tryck för att stänga av" : "Strömbrytare – håll för att slå på"} aria-label="Strömbrytare" onPointerDown={pwDown} onPointerUp={pwUp} onPointerLeave={pwUp} />
+                  <span className={"mdled" + led} aria-label="Statusindikator" />
+                  <span className="mdlogo">Hytera</span>
+                </div>
+                <div className="mdspk" aria-hidden="true" />
+                <span className="mdtxt">DIGITAL MOBILE RADIO</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="mdbar">
+        <span>Bandversion:</span>
+        {MD_BAND_LIST.map((b) => <button key={b} className={"mdbb" + (m.band === b ? " on" : "")} onClick={() => mact({ type: "band", b })}>{b} {MD_BANDS[b][0]}–{MD_BANDS[b][1]}</button>)}
+        <span className="mdhint">Håll <b>PTT</b> eller <b>Mellanslag</b> · ratten: vänster/höger = vrid, mitten = volym/kanal · P1/P2 = zon · P3 = effekt · P4 = skanning · OK = meny · ↩ = tillbaka</span>
       </div>
     </div>
   );
@@ -1739,18 +1968,154 @@ const CSS = [
   ".rv.m .rng{accent-color:#58B4FF!important;background:transparent!important}",
   "@media (max-width:700px){.rv.m .modern{background:#091424!important}.rv.m .pttc{background:transparent!important;border:0!important;box-shadow:none!important}}",
   "@media (max-width:700px){.hjbody{padding:0 14px 18px}}",
+  ".mdv{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px 18px 8px;color:#F1F5F9}",
+  ".mdstage{width:100%;max-width:1320px;display:flex;align-items:flex-end;justify-content:center;gap:0}",
+  ".mdmicwrap{position:relative;flex:0 0 clamp(84px,10vw,140px);display:flex;flex-direction:column;align-items:center;margin-right:clamp(14px,2vw,30px);z-index:2}",
+  ".mdcord{position:absolute;right:-30%;top:58%;width:90%;height:38%;z-index:-1}",
+  ".mdmic{position:relative;width:100%;aspect-ratio:.42/1;border-radius:40px 40px 34px 34px;background:linear-gradient(90deg,#0b0b0c,#2a2b2e 30%,#1d1e20 70%,#0b0b0c);box-shadow:0 14px 26px rgba(0,0,0,.6),inset 0 2px 0 #3a3c40;display:flex;flex-direction:column;align-items:center;padding-top:12%}",
+  ".mdmtop{position:absolute;top:-4%;left:50%;transform:translateX(-50%);width:34%;height:6%;border-radius:8px 8px 3px 3px;border:0;background:#E8731C;box-shadow:inset 0 -2px 0 #9a4a0f}",
+  ".mdgrill{width:56%;height:46%;border-radius:12px;background:repeating-linear-gradient(90deg,#060606 0 4px,#26272a 4px 7px);box-shadow:inset 0 0 0 2px #070707}",
+  ".mdmlogo{margin-top:9%;font-weight:800;font-style:italic;font-size:clamp(11px,1.15vw,16px);color:#d8dadd;letter-spacing:.02em}",
+  ".mdptt{position:absolute;left:-14%;top:30%;width:22%;height:40%;border-radius:10px 4px 4px 10px;border:0;background:linear-gradient(90deg,#2a2b2e,#141516);color:#cfd3d8;box-shadow:-2px 3px 6px rgba(0,0,0,.6)}",
+  ".mdptt span{display:block;writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;font-weight:800;letter-spacing:.14em;margin:0 auto}",
+  ".mdptt.tx,.mdptt:active{background:#D32F2F;color:#fff}",
+  ".mdunit{position:relative;flex:1 1 auto;min-width:0;max-width:calc((100dvh - 300px) * 2.6);padding:0 3.2% 3%}",
+  ".mdbr{position:absolute;left:0;right:0;top:22%;bottom:0;border-radius:10px;border:10px solid #111214;border-top:0;background:transparent;box-shadow:0 18px 30px rgba(0,0,0,.55)}",
+  ".mdbr i{position:absolute;top:8%;width:clamp(18px,2.6vw,34px);aspect-ratio:1;border-radius:50%;background:repeating-conic-gradient(#0c0c0d 0 15deg,#2c2d30 15deg 30deg);box-shadow:0 2px 4px #000,inset 0 0 0 3px #1b1c1e}",
+  ".mdbr i.l{left:-10px;transform:translateX(-60%)}.mdbr i.r{right:-10px;transform:translateX(60%)}",
+  ".mdbody{position:relative;container-type:inline-size;aspect-ratio:2.6/1;border-radius:14px 14px 18px 18px;background:linear-gradient(180deg,#1f2023,#151618);box-shadow:0 2px 0 #3a3c40 inset,0 20px 40px rgba(0,0,0,.6);display:flex;flex-direction:column;overflow:hidden}",
+  ".mdribs{flex:0 0 9%;background:repeating-linear-gradient(90deg,#0d0e0f 0 1.4cqw,#2b2c30 1.4cqw 2.1cqw);border-bottom:2px solid #050505}",
+  ".mdmodel{position:absolute;top:10.5%;left:3.2cqw;font-size:1.25cqw;font-weight:800;letter-spacing:.2em;color:#9aa0a8;z-index:1}",
+  ".mdface{flex:1;min-height:0;display:grid;grid-template-columns:15% minmax(0,1fr) 20% 18%;grid-template-rows:minmax(0,1fr) auto;grid-template-areas:'L C N R' 'L P N R';gap:1.4cqw 1.6cqw;padding:3cqw 2.6cqw 2.2cqw;background:linear-gradient(180deg,#1b1c1f,#121315)}",
+  ".mdL{grid-area:L;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:1cqw}",
+  ".mdC{grid-area:C;min-height:0;display:flex}",
+  ".mdP{grid-area:P;display:grid;grid-template-columns:repeat(4,1fr);gap:1.2cqw}",
+  ".mdN{grid-area:N;display:flex;align-items:center;gap:1.2cqw}",
+  ".mdR{grid-area:R;display:flex;flex-direction:column;align-items:stretch;gap:1cqw;min-height:0}",
+  ".mdknob{position:relative;width:100%;aspect-ratio:1;max-width:12cqw;border-radius:50%;cursor:pointer;background:radial-gradient(circle at 50% 40%,#2c2e31 0 52%,transparent 53%),repeating-conic-gradient(#08090a 0 6deg,#34363a 6deg 10deg);box-shadow:0 .5cqw 0 #030303,0 0 0 .5cqw #0b0c0d,inset 0 0 0 .4cqw #1d1e21}",
+  ".mdkptr{position:absolute;left:50%;top:50%;width:.7cqw;height:42%;margin-left:-.35cqw;transform-origin:50% 0;background:#d9dde2;border-radius:2px;translate:0 -100%}",
+  ".mdkptr{top:50%;transform-origin:50% 100%;translate:0 -100%}",
+  ".mdkmode{position:absolute;bottom:-2.2cqw;left:50%;transform:translateX(-50%);font-size:1.1cqw;font-weight:800;letter-spacing:.12em;color:#8a9099}.mdkmode.ch{color:#F7C922}",
+  ".mdemg{width:5.4cqw;height:3.6cqw;border-radius:.8cqw;border:0;background:linear-gradient(180deg,#f0642a,#c63c12);color:#fff;font-size:1.9cqw;line-height:1;box-shadow:0 .4cqw 0 #6c1f07;margin-top:2.6cqw}.mdemg span{display:block}",
+  ".mdemg.on{animation:mdblink .6s steps(2) infinite}",
+  "@keyframes mdblink{50%{background:#ffd34d;color:#5a1d00}}",
+  ".mdjack{width:6.4cqw;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#050505 0 40%,#2a2b2e 42% 62%,#0d0e0f 64%);box-shadow:0 0 0 .4cqw #0a0a0b}.mdjack i{display:none}",
+  ".mdlcd{position:relative;flex:1;min-width:0;border-radius:.8cqw;background:linear-gradient(180deg,#f4f6f8,#dfe4ea);color:#0d1726;box-shadow:inset 0 0 0 .35cqw #0a0b0c,0 0 0 .3cqw #2a2b2e;padding:1cqw 3cqw 1cqw 1.4cqw;display:flex;flex-direction:column;overflow:hidden;font-family:'Barlow Condensed','Barlow',sans-serif}",
+  ".mdlcd.off{background:#0b0d0f;box-shadow:inset 0 0 0 .35cqw #050505}",
+  ".mdlcd.boot{align-items:center;justify-content:center;background:linear-gradient(180deg,#0b4aa8,#06306f);color:#fff}",
+  ".mdsplash{font-size:4.4cqw;font-weight:800;font-style:italic}.mdlcd.boot small{font-size:1.2cqw;letter-spacing:.2em;opacity:.85}",
+  ".mdl1{display:flex;align-items:center;gap:.8cqw;font-size:1.35cqw;font-weight:700;height:2.2cqw}",
+  ".mdsig{display:inline-flex;align-items:flex-end;gap:.2cqw;height:1.8cqw}.mdsig i{width:.45cqw;background:#b9c1cc;display:block}.mdsig i.on{background:#0d1726}",
+  ".mdic{padding:0 .3cqw;border:1px solid #6d7a8c;border-radius:.3cqw;line-height:1.3}.mdic.z{border-color:#0b5cad;color:#0b5cad}",
+  ".mdl2{font-size:1.6cqw;font-weight:700;color:#0b5cad;display:flex;gap:1cqw;align-items:baseline;margin-top:.4cqw}.mdzn{color:#46556b;font-size:1.3cqw}",
+  ".mdbig{font-size:4.2cqw;font-weight:700;line-height:1.05;margin-top:.6cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+  ".mdmid{font-size:2.6cqw;font-weight:600;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+  ".mdl4{margin-top:auto;font-size:1.3cqw;font-weight:600;color:#46556b}",
+  ".mdwm{position:absolute;right:3.2cqw;bottom:.8cqw;font-size:2.4cqw;font-weight:800;font-style:italic;color:rgba(11,92,173,.22)}",
+  ".mdscr{position:absolute;right:.9cqw;top:1.2cqw;bottom:1.2cqw;width:.9cqw;border-radius:.5cqw;background:#c9d2de}.mdscr i{position:absolute;left:0;right:0;height:22%;border-radius:.5cqw;background:#1f6fd1}",
+  ".mdlcd.tx .mdl1{background:#D32F2F;color:#fff;margin:-1cqw -3cqw 0 -1.4cqw;padding:0 3cqw 0 1.4cqw;height:3cqw}.mdlcd.tx .mdic{border-color:#fff}.mdlcd.tx .mdsig i{background:#ffb3ad}",
+  ".mdlcd.rx .mdl1{background:#1f9d55;color:#fff;margin:-1cqw -3cqw 0 -1.4cqw;padding:0 3cqw 0 1.4cqw;height:3cqw}.mdlcd.rx .mdic{border-color:#fff}.mdlcd.rx .mdsig i.on{background:#fff}",
+  ".mdban{position:absolute;left:1.4cqw;right:3cqw;bottom:2.8cqw;background:#0d1726;color:#F1F5F9;font-size:1.7cqw;font-weight:700;padding:.4cqw .8cqw;border-radius:.4cqw;text-align:center}",
+  ".mdban.warn{background:#E8731C;color:#fff}.mdban.em{background:#D32F2F;color:#fff;animation:mdblink2 .7s steps(2) infinite}",
+  "@keyframes mdblink2{50%{background:#7a0f0f}}",
+  ".mdmenu{position:absolute;inset:3.2cqw 3cqw 1cqw 1.4cqw;background:#f4f6f8;border:1px solid #9fb0c6;border-radius:.4cqw;font-size:1.6cqw;font-weight:700;overflow:hidden}",
+  ".mdmenu div{padding:.15cqw .8cqw}.mdmenu div.on{background:#1f6fd1;color:#fff}",
+  ".mdpk{border:0;border-radius:.9cqw;height:4cqw;background:linear-gradient(180deg,#34363a,#202124);color:#e6e8eb;font-weight:800;font-size:1.6cqw;box-shadow:0 .4cqw 0 #070707}",
+  ".mdpk.on{color:#F7C922;box-shadow:0 .4cqw 0 #070707,inset 0 0 0 2px #F7C922}",
+  ".mdpk:active,.mdrock button:active,.mdpad button:active,.mdkey:active{transform:translateY(2px)}",
+  ".mdrock{display:flex;flex-direction:column;gap:.8cqw}",
+  ".mdrock button{width:3.6cqw;height:7cqw;border:0;border-radius:1.6cqw;background:linear-gradient(90deg,#2d2f33,#1b1c1f);color:#cfd3d8;font-size:1.5cqw;box-shadow:0 .4cqw 0 #070707}",
+  ".mdnavc{flex:1;display:grid;grid-template-columns:1fr;grid-template-rows:auto 1fr auto;justify-items:end;gap:.6cqw;height:100%}",
+  ".mdkey{width:4.8cqw;height:3cqw;border:0;border-radius:.8cqw;background:linear-gradient(180deg,#34363a,#202124);font-size:1.8cqw;font-weight:800;box-shadow:0 .4cqw 0 #070707}",
+  ".mdkey.red{color:#ff5a4d;border-top:.35cqw solid #D32F2F}.mdkey.grn{color:#3DDC84;border-bottom:.35cqw solid #1f9d55}",
+  ".mdpad{position:relative;justify-self:center;width:100%;max-width:13cqw;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#2b2d31 0 30%,#17181a 31% 66%,#0b0c0d 67%);box-shadow:0 .5cqw 0 #050505;display:grid;grid-template-columns:1fr 1.2fr 1fr;grid-template-rows:1fr 1.2fr 1fr;grid-template-areas:'. u .' 'l ok r' '. d .'}",
+  ".mdpad button{border:0;background:transparent;color:#cfd3d8;font-size:1.9cqw;font-weight:800;padding:0}",
+  ".mdpad .u{grid-area:u}.mdpad .d{grid-area:d}.mdpad .l{grid-area:l}.mdpad .r{grid-area:r}",
+  ".mdpad .ok{grid-area:ok;border-radius:50%;background:linear-gradient(180deg,#3a3c40,#232427);font-size:1.5cqw;box-shadow:0 .3cqw 0 #050505}",
+  ".mdtop{display:flex;align-items:center;gap:1cqw}",
+  ".mdpwr{width:3.4cqw;height:3.4cqw;border-radius:50%;border:0;background:radial-gradient(circle at 45% 40%,#ff6a5c,#b3150c);box-shadow:0 .35cqw 0 #4d0904}.mdpwr.on{box-shadow:0 .35cqw 0 #4d0904,0 0 1.2cqw rgba(255,90,77,.55)}",
+  ".mdled{width:1.2cqw;height:1.2cqw;border-radius:50%;background:#2a2b2e}.mdled.idle{background:#1f6f3f}.mdled.rx{background:#3DDC84;box-shadow:0 0 1cqw #3DDC84}.mdled.tx{background:#ff4036;box-shadow:0 0 1cqw #ff4036}.mdled.em{background:#ff4036;animation:mdblink .5s steps(2) infinite}",
+  ".mdlogo{margin-left:auto;font-weight:800;font-style:italic;font-size:2.6cqw;color:#e8eaee}",
+  ".mdspk{flex:1;min-height:0;border-radius:.8cqw;background:repeating-linear-gradient(180deg,#060606 0 .7cqw,#2a2b2f .7cqw 1.4cqw);box-shadow:inset 0 0 0 .3cqw #0b0c0d}",
+  ".mdtxt{font-size:1.05cqw;font-weight:700;letter-spacing:.16em;color:#9aa0a8;text-align:center;white-space:nowrap}",
+  ".mdv.offp .mdface button:not(.mdpwr){opacity:.85}",
+  ".mdbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 8px;font-size:13px;color:#A9BDD8;max-width:1100px}",
+  ".rv .mdbb{background:#1A2D4A!important;color:#F1F5F9!important;border:1px solid #2F4B75!important;border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:700}",
+  ".rv .mdbb.on{background:#0078CC!important;border-color:#0078CC!important;color:#fff!important}",
+  ".mdhint{flex-basis:100%;text-align:center;font-size:12.5px}.mdhint b{color:#F1F5F9}",
+  "@media (min-width:701px) and (max-height:760px){.mdhint{display:none}}",
+  "@media (max-width:700px){",
+  ".mdv{padding:6px 8px;gap:6px;justify-content:flex-start}",
+  ".mdstage{flex:1;min-height:0;flex-direction:column-reverse;align-items:stretch;gap:8px}",
+  ".mdmicwrap{flex:none;margin:0;width:100%}",
+  ".mdcord{display:none}",
+  ".mdmic{aspect-ratio:auto;height:62px;flex-direction:row;padding:0 12px;border-radius:30px;gap:10px;justify-content:flex-start}",
+  ".mdmtop{position:static;transform:none;width:30px;height:30px;border-radius:50%;order:3}",
+  ".mdgrill{width:22%;height:60%;border-radius:10px}",
+  ".mdmlogo{margin:0;font-size:13px;order:4}",
+  ".mdptt{position:static;flex:1;height:46px;border-radius:24px;background:linear-gradient(180deg,#f08a3c,#c9601a);color:#fff;order:2}",
+  ".mdptt span{writing-mode:horizontal-tb;transform:none;font-size:17px;letter-spacing:.16em}",
+  ".mdunit{flex:1;min-height:0;max-width:none;padding:0;display:flex}",
+  ".mdbr{display:none}",
+  ".mdbody{flex:1;aspect-ratio:auto;min-height:0;border-radius:16px}",
+  ".mdribs{flex:0 0 14px}",
+  ".mdmodel{top:20px;left:14px;font-size:11px}",
+  ".mdface{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:'R R' 'C C' 'P P' 'L N';gap:10px;padding:26px 12px 12px}",
+  ".mdR{flex-direction:row;align-items:center;gap:10px;height:40px}",
+  ".mdtop{order:2;gap:8px}.mdpwr{width:30px;height:30px}.mdled{width:12px;height:12px}.mdlogo{font-size:22px}",
+  ".mdspk{order:1;flex:1;height:30px;border-radius:6px;background:repeating-linear-gradient(180deg,#060606 0 4px,#2a2b2f 4px 8px)}",
+  ".mdtxt{display:none}",
+  ".mdlcd{border-radius:8px;padding:8px 22px 8px 12px;box-shadow:inset 0 0 0 3px #0a0b0c,0 0 0 2px #2a2b2e}",
+  ".mdl1{font-size:12px;height:20px;gap:6px}.mdsig{height:15px;gap:2px}.mdsig i{width:4px}.mdic{border-radius:3px;padding:0 3px}",
+  ".mdl2{font-size:15px;gap:8px;margin-top:4px}.mdzn{font-size:12px}",
+  ".mdbig{font-size:clamp(32px,11vw,50px);margin-top:6px}",
+  ".mdmid{font-size:clamp(19px,6vw,26px)}",
+  ".mdl4{font-size:13px}",
+  ".mdwm{font-size:22px;right:26px;bottom:6px}",
+  ".mdscr{right:7px;top:8px;bottom:8px;width:7px}",
+  ".mdlcd.tx .mdl1,.mdlcd.rx .mdl1{margin:-8px -22px 0 -12px;padding:0 22px 0 12px;height:26px}",
+  ".mdban{left:12px;right:22px;bottom:26px;font-size:14px;padding:4px 8px;border-radius:4px}",
+  ".mdmenu{inset:28px 22px 8px 12px;font-size:14px}.mdmenu div{padding:1px 8px}",
+  ".mdsplash{font-size:40px}.mdlcd.boot small{font-size:11px}",
+  ".mdP{gap:8px}.mdpk{height:42px;border-radius:10px;font-size:16px;box-shadow:0 3px 0 #070707}",
+  ".mdL{flex-direction:row;justify-content:space-around;align-items:center;gap:8px}",
+  ".mdknob{width:min(92px,24vw);max-width:none;box-shadow:0 4px 0 #030303,0 0 0 4px #0b0c0d,inset 0 0 0 3px #1d1e21}",
+  ".mdkptr{width:5px;margin-left:-2.5px}",
+  ".mdkmode{bottom:-16px;font-size:10px}",
+  ".mdemg{width:44px;height:34px;border-radius:8px;font-size:18px;margin:0;box-shadow:0 3px 0 #6c1f07}",
+  ".mdjack{display:none}",
+  ".mdN{gap:8px;justify-content:flex-end}",
+  ".mdrock{gap:6px}.mdrock button{width:34px;height:52px;border-radius:14px;font-size:13px;box-shadow:0 3px 0 #070707}",
+  ".mdnavc{grid-template-columns:auto auto;grid-template-rows:auto auto;grid-template-areas:'pad red' 'pad grn';align-items:center;gap:8px;height:auto;flex:1}",
+  ".mdnavc .mdpad{grid-area:pad;width:min(110px,28vw);max-width:none}.mdnavc .red{grid-area:red}.mdnavc .grn{grid-area:grn}",
+  ".mdkey{width:40px;height:34px;border-radius:8px;font-size:16px;box-shadow:0 3px 0 #070707}.mdkey.red{border-top-width:3px}.mdkey.grn{border-bottom-width:3px}",
+  ".mdpad button{font-size:16px}.mdpad .ok{font-size:14px}",
+  ".mdbar{display:none}",
+  "}",
+  "@media (max-width:700px) and (max-height:700px){.mdpk{height:34px}.mdknob{width:min(70px,20vw)}.mdpad{width:min(88px,24vw)!important}.mdrock button{height:42px}.mdmic{height:52px}.mdptt{height:40px}}",
+  ".toggle{grid-template-columns:repeat(4,1fr)!important;min-width:640px}",
+  ".toggle .thumb{width:calc(25% - 1.5px)!important}",
+  ".rv .toggle .opt,.rv .toggle .opt.on{background:transparent!important;border:0;border-radius:999px;height:100%;display:flex;align-items:center;justify-content:center;padding:0 6px;font-family:inherit;cursor:pointer;color:#F4F1E8!important;font-size:15px;letter-spacing:.08em;white-space:nowrap}",
+  ".rv .toggle .opt.on{color:#091424!important}",
+  ".rv .toggle .opt:focus-visible{outline:3px solid #58B4FF;outline-offset:-4px}",
+  "@media (max-width:900px){.toggle{min-width:540px}.rv .toggle .opt,.rv .toggle .opt.on{font-size:13px;letter-spacing:.04em}}",
+  "@media (max-width:700px){.toggle{min-width:0!important}.rv .toggle .opt,.rv .toggle .opt.on{font-size:10.5px;letter-spacing:.01em;padding:0 2px}}",
+  "@media (max-width:360px){.rv .toggle .opt,.rv .toggle .opt.on{font-size:9.5px;letter-spacing:0}}",
 ].join("\n");
 
 /* ───────── App ───────── */
 const VIEWS: { id: View; label: string }[] = [
-  { id: "mobil", label: "MOBILSTATION" },
-  { id: "hand", label: "HANDJAGARE" },
+  { id: "mobil", label: "AURORA C52" },
+  { id: "hand", label: "AURORA P500" },
+  { id: "md", label: "HYTERA MD785" },
   { id: "rv", label: "RADIOVERKET" },
 ];
 
 export default function App() {
   const theme = useGrokTheme();
   const [s, dispatch] = useReducer(reduce, undefined, init);
+  const [md, dispatchMd] = useReducer(mdReduce, undefined, mdInit);
+  const mdRef = useRef(md); mdRef.current = md;
   const [view, setView] = useState<View>("mobil");
   const [q, setQ] = useState("");
   const [grp, setGrp] = useState<"alla" | Grp>("alla");
@@ -1804,12 +2169,29 @@ export default function App() {
     }
   }, []);
 
+  const mact = useCallback((a: MdAct) => {
+    const m = mdRef.current; const st = stRef.current;
+    const E = ensureEng();
+    if (E && !ENG_FLAG.ready) { ENG_FLAG.ready = true; setAudioReady(true); }
+    if (a.type === "pttUp" && !m.ptt) return;
+    const snd = st.snd && E !== null; const g = 0.02 + 0.05 * (m.vol / 15);
+    if (snd && a.type !== "tick" && a.type !== "msg") {
+      if (a.type === "power") { if (m.on) { beep([1200], 70, g, "sine", 0); beep([800], 120, g, "sine", 0.09); } else { beep([660], 90, g, "sine", 0); beep([990], 90, g, "sine", 0.1); beep([1320], 160, g, "sine", 0.2); } }
+      else if (!m.on) { /* avstängd: inga knappljud */ }
+      else if (a.type === "pttDown") { const c = mdCur(m); if (mdBlock(m.band, c)) sfx.err(); else if (c.mode === "DMR") { beep([1400], 60, g, "sine", 0.05); beep([1750], 80, g, "sine", 0.13); } else burst(14, 0.18); }
+      else if (a.type === "pttUp") burst(10, 0.12);
+      else if (a.type !== "incoming") beep([1450], 35, g, "sine", 0);
+    }
+    dispatchMd(a);
+  }, []);
+
   const pttPress = useCallback((down: boolean) => {
+    if (viewRef.current === "md") { mact({ type: down ? "pttDown" : "pttUp" }); return; }
     const mode = viewRef.current === "rv" ? modeRef.current : "hold";
     const ts = Date.now();
     if (mode === "hold") act({ type: down ? "pttDown" : "pttUp", ts });
     else if (down) act({ type: stRef.current.ptt ? "pttUp" : "pttDown", ts });
-  }, [act]);
+  }, [act, mact]);
 
   const pressKey = useCallback((k: string) => {
     const st = stRef.current; const ts = Date.now();
@@ -1853,17 +2235,19 @@ export default function App() {
   }, [act]);
 
   const simulate = useCallback(() => {
+    if (viewRef.current === "md") { if (mdRef.current.on) mact({ type: "incoming", who: WHO[Math.floor(Math.random() * WHO.length)], ms: 4000 + Math.floor(Math.random() * 3000) }); return; }
     const st = stRef.current; if (!st.on) return;
     let ch = st.ch;
     if (st.scan) { const list = GROUP_IDX[CHANNELS[st.ch].g]; if (list.length > 1) ch = list[(list.indexOf(st.ch) + 2 + Math.floor(Math.random() * 4)) % list.length]; }
     act({ type: "incoming", ch, who: WHO[Math.floor(Math.random() * WHO.length)], ms: 4000 + Math.floor(Math.random() * 3000), ts: Date.now() });
-  }, [act]);
+  }, [act, mact]);
 
   useEffect(() => {
     let last = Date.now();
     const id = setInterval(() => {
       const now = Date.now(); const dt = Math.min(250, now - last); last = now;
       dispatch({ type: "tick", dt, ts: now, r1: Math.random(), r2: Math.random() });
+      dispatchMd({ type: "tick", dt, r: Math.random() });
     }, 80);
     return () => clearInterval(id);
   }, []);
@@ -1878,7 +2262,7 @@ export default function App() {
     };
     const down = (e: KeyboardEvent) => { if (e.code !== "Space" || typing(e.target)) return; e.preventDefault(); if (e.repeat) return; pttPress(true); };
     const up = (e: KeyboardEvent) => { if (e.code !== "Space" || typing(e.target)) return; e.preventDefault(); pttPress(false); };
-    const blur = () => { if (stRef.current.ptt && !(viewRef.current === "rv" && modeRef.current === "toggle")) pttPress(false); };
+    const blur = () => { if (viewRef.current === "md") { if (mdRef.current.ptt) pttPress(false); return; } if (stRef.current.ptt && !(viewRef.current === "rv" && modeRef.current === "toggle")) pttPress(false); };
     window.addEventListener("keydown", down, true);
     window.addEventListener("keyup", up, true);
     window.addEventListener("blur", blur);
@@ -1913,10 +2297,19 @@ export default function App() {
     }
   }, [rx]);
 
+  useEffect(() => {
+    if (!md.emerg || !md.on) return;
+    const id = setInterval(() => { if (stRef.current.snd && ENG) { beep([900], 220, 0.05, "square", 0); beep([1300], 220, 0.05, "square", 0.25); } }, 700);
+    return () => clearInterval(id);
+  }, [md.emerg, md.on]);
+  const mdRx = md.rx !== null; const prevMdRx = useRef(false);
+  useEffect(() => {
+    if (prevMdRx.current !== mdRx) { if (stRef.current.snd && ENG) burst(mdRx ? 90 : 220, 0.12); prevMdRx.current = mdRx; }
+  }, [mdRx]);
+
   const ctx: Ctx = { s, act, pressKey, pttPress, simulate };
   const bodyFont: CSSProperties = { fontFamily: "'Barlow', " + theme.font.family };
   const idx = VIEWS.findIndex((v) => v.id === view);
-  const next = VIEWS[(idx + 1) % VIEWS.length];
   return (
     <div className={"rv " + (view === "rv" ? "m" : "o")} style={bodyFont}>
       <style>{CSS}</style>
@@ -1924,24 +2317,26 @@ export default function App() {
         <div className="lg"><Image src={LOGO} alt="Radioverket Aurora m/26 – logotyp" width="100%" ratio="2400/748" /></div>
         <div className="badge"><span className="dot" />SIMULATORLÄGE</div>
         <div style={{ flex: 1 }} />
-        <button className="toggle" role="switch" aria-checked={idx > 0} aria-label={"Byt visning. Nu: " + VIEWS[idx].label + ". Klicka för " + next.label} onClick={() => setView(next.id)}>
+        <div className="toggle" role="tablist" aria-label="Radiomodell och vy">
           <span className="thumb" style={{ transform: "translateX(" + idx * 100 + "%)" }} />
-          {VIEWS.map((v) => (<span key={v.id} className={"opt" + (v.id === view ? " on" : "")}>{v.label}</span>))}
-        </button>
+          {VIEWS.map((v) => (<button key={v.id} role="tab" aria-selected={v.id === view} className={"opt" + (v.id === view ? " on" : "")} onClick={() => setView(v.id)}>{v.label}</button>))}
+        </div>
       </div>
       <div className="tools">
-        <button className="tbtn" disabled={!s.on} onClick={simulate}><span className="lo">Simulera inkommande anrop (RX)</span><span className="sm-only">Simulera RX</span></button>
+        <button className="tbtn" disabled={view === "md" ? !md.on : !s.on} onClick={simulate}><span className="lo">Simulera inkommande anrop (RX)</span><span className="sm-only">Simulera RX</span></button>
         <button className="tbtn q" aria-pressed={s.snd} title="Slå ljudet (knappljud, 5-ton, ringsignal) på eller av" onClick={() => { ensureEng(); act({ type: "mute" }); }}>{s.snd ? "🔊 Ljud: På" : "🔇 Ljud: Av"}</button>
-        <span className="hint">Håll <b>Mellanslag</b> för att sända · samma radio i alla tre vyer</span>
+        <span className="hint">Håll <b>Mellanslag</b> för att sända · {view === "md" ? "Hytera MD785 med egen kanalbank (zoner)" : "samma Aurora i Aurora- och Radioverket-vyerna"}</span>
       </div>
-      {view === "rv" ? (
+      {view === "md" ? (
+        <Md785View x={{ m: md, mact, mptt: pttPress, snd: s.snd }} />
+      ) : view === "rv" ? (
         <RvView x={ctx} q={q} setQ={setQ} grp={grp} setGrp={setGrp} pttMode={pttMode} setPttMode={setPttMode} tonePanel={tonePanel} setTonePanel={setTonePanel} />
       ) : view === "hand" ? (
         <HandView x={ctx} />
       ) : (
         <MobilView x={ctx} />
       )}
-      <div className="foot2">Simulatorläge – ingen riktig radio är ansluten. 69 MHz enligt PTSFS 2025:1, marina kanaler enligt svensk kanaltabell. Sänd aldrig utan giltigt tillstånd.</div>
+      <div className="foot2">{view === "md" ? "Simulatorläge – ingen riktig radio är ansluten. Hytera MD785 finns i bandversionerna VHF 136–174, UHF1 400–470 och UHF3 350–400 MHz. Sänd aldrig utan giltigt tillstånd." : "Simulatorläge – ingen riktig radio är ansluten. 69 MHz enligt PTSFS 2025:1, marina kanaler enligt svensk kanaltabell. Sänd aldrig utan giltigt tillstånd."}</div>
     </div>
   );
 }

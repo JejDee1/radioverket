@@ -4,9 +4,9 @@ Fristående webbgränssnitt (simulatorläge) för Radioverket Aurora m/26, i Rad
 
 Samma app-kod som på Canvas-sidan "Radioverket Aurora m/26 — Kontrollpanel" (`src/app.tsx`).
 
-## Tre visningslägen
+## Flikar: Aurora C52 · Aurora P500 · Hytera MD785 · Radioverket
 
-Knappen högst upp växlar med ett klick: **Mobilstation → Handjagare → Radioverket**. Radions tillstånd (kanal, volym, scan, effekt, CTCSS, tangentlås, anropsbuffert, logg) är gemensamt och följer med mellan lägena.
+Flikraden högst upp väljer radiomodell/vy: **Aurora C52** (mobilstationen), **Aurora P500** (handjagaren), **Hytera MD785** och **Radioverket** (översikt/kontrollvy för Auroran). Auroras tillstånd (kanal, volym, scan, effekt, CTCSS, tangentlås, anropsbuffert, logg) är gemensamt och följer med mellan lägena.
 
 * **Mobilstation** – bred bilradiofront efter foto: kylflänsar, gulgrön punktmatris-LCD, blå ovala A–D, 4×4 knappsats och Radioverket där Ericsson-märket satt. Handmikrofon med PTT är kopplad till mikrofonuttaget till vänster.
 * **Handjagare** – upprätt handradio efter foto: toppratt, PÅ/AV, M, S, antenn, Radioverket över den gulgröna LCD:n, 4×4 knappsats, högtalarspringor och PTT på vänster sidokant.
@@ -15,6 +15,17 @@ Knappen högst upp växlar med ett klick: **Mobilstation → Handjagare → Radi
 Alla tre lägen ryms på en mobilskärm (100dvh, ingen vertikal scroll).
 
 Sändning: håll Mellanslag, tryck och håll PTT med mus/touch.
+
+## Hytera MD785 (andra radiomodellen)
+
+Fliken **Hytera MD785** är en interaktiv återskapning av DMR-mobilradion efter referensfotot. Radion har ribbad ovansida, U-fäste med sidoskruvar, volym-/kanalratt, orange nödknapp, mikrofonuttag med spiralsladd till handmikrofon (PTT på sidan, orange toppknapp), färg-LCD (DMO/DMR/ANALOG, zon, kanalalias, RX/TX-frekvens, rullningslist och vattenstämpeln DMR/FM), vippknappar upp/ned, röd knapp (tillbaka), fyrvägs navigering med OK, grön knapp, P1–P4, röd strömbrytare, Hytera-logotyp och högtalargaller.
+
+* Strömbrytaren: **håll** för att slå på (som på riktiga radion), tryck för att stänga av.
+* Ratten: klick vänster/höger = vrid, klick i mitten = växla volym/kanal (återgår till volym efter 5 s), mushjul = vrid.
+* P1/P2 = zon ned/upp, P3 = effekt hög/låg, P4 = skanning. OK = meny, ↩ = tillbaka eller avbryt nödlarm. Mellanslag eller mikrofonens PTT = sänd.
+* **Bandspärr per bandversion:** VHF 136–174, UHF1 400–470, UHF3 350–400 MHz. Kanaler utanför bandet visar *UTANFÖR BAND* och PTT ger felpip. D-Star-repeatrar visas, men MD785 kan inte sända D-Star.
+* Kanalbanken återanvänder verkliga frekvenser ur Aurora-banken (2 m/70 cm-repeatrar, marin VHF i zoner om 16, samt en zon *UTANFÖR BAND*).
+* Teknisk referens med stiftlista för DB26/MAP26 och MMP10 samt källor: [docs/HYTERA_MD785.md](docs/HYTERA_MD785.md).
 
 ## Kanalbank (82 simulerade kanaler)
 
@@ -84,3 +95,7 @@ npm run dev     # http://localhost:8080
 ## Raspberry Pi-servern (pi-server/)
 
 Mappen [`pi-server/`](pi-server/README.md) innehåller servern som ska styra den riktiga radion från en Raspberry Pi: PIN-inloggning, kanalbank med sändspärrar (`channels.json`), PTT-vakthund, testläge utan radio och ett installationsskript. Fjärråtkomst via Tailscale: [docs/FJARRATKOMST.md](docs/FJARRATKOMST.md). Simulatorn ovan påverkas inte.
+
+### Radiomodell (RADIOVERKET_MODEL)
+
+`aurora` (standard), `md785-vhf`, `md785-uhf1` eller `md785-uhf3`. Sändspärren kontrollerar kanalens TX-frekvens mot den valda modellens band. Hytera MD785 finns bara i mock-läge (`md785_mock.py`). Någon riktig drivrutin finns inte än, se docs/HYTERA_MD785.md.

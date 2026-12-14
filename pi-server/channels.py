@@ -6,6 +6,8 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+from radio_models import RadioModel, get_model
+
 # Radioverket Aurora m/26 (Niros TRX3001 B) täcker 68–88 MHz (Technical data C50).
 AURORA_BAND_MHZ = (68.0, 88.0)
 
@@ -26,21 +28,26 @@ class Channel:
     radio_kanal: Optional[int] = None
     kommentar: str = ""
 
-    def in_band(self) -> bool:
-        lo, hi = AURORA_BAND_MHZ
-        return lo <= self.tx_mhz <= hi
+    def in_band(self, model: Optional[RadioModel] = None) -> bool:
+        if model is None:
+            lo, hi = AURORA_BAND_MHZ
+            return lo <= self.tx_mhz <= hi
+        return model.in_band(self.tx_mhz)
 
-    def tx_permitted(self) -> Tuple[bool, str]:
-        """Sista spärren före sändning. Båda villkoren måste vara uppfyllda."""
+    def tx_permitted(self, model: Optional[RadioModel] = None) -> Tuple[bool, str]:
+        """Sista spärren före sändning. Båda villkoren måste vara uppfyllda.
+        model = radiomodellen som styrs (standard: Aurora) – bandspärren gäller per modell."""
         if self.tx_allowed is not True:
             return False, "Sändning är spärrad på %s (tx_allowed: false i channels.json)." % self.namn
-        if not self.in_band():
-            return False, "%s (%.4f MHz) ligger utanför Auroras band 68–88 MHz – sändning spärrad." % (self.namn, self.tx_mhz)
+        if not self.in_band(model):
+            if model is None or model.id == "aurora":
+                return False, "%s (%.4f MHz) ligger utanför Auroras band 68–88 MHz – sändning spärrad." % (self.namn, self.tx_mhz)
+            return False, "%s (%.4f MHz) ligger utanför %s band %s – sändning spärrad." % (self.namn, self.tx_mhz, model.namn, model.band_text())
         return True, ""
 
-    def to_dict(self) -> dict:
+    def to_dict(self, model: Optional[RadioModel] = None) -> dict:
         d = asdict(self)
-        ok, reason = self.tx_permitted()
+        ok, reason = self.tx_permitted(model)
         d["tx_mojlig"] = ok
         d["tx_sparrorsak"] = reason
         return d

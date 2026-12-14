@@ -367,3 +367,57 @@ def test_mock_radio_shares_interface():
         ctrl.ptt_on("annan")  # någon annan sänder
     ctrl.ptt_off("x")
     assert not m.ptt_on
+
+
+# ---------------------------------------------------------------- Hytera MD785 (mock) + bandspärr per modell
+from md785_mock import MockMD785
+from radio_models import get_model, MODELS
+
+
+def _ch(cid, mhz, allowed=True):
+    return Channel(id=cid, namn=cid, grupp="t", tx_mhz=mhz, rx_mhz=mhz, max_w=25, tx_allowed=allowed)
+
+
+def test_model_band_lock_per_model():
+    aurora, vhf, uhf1, uhf3 = (get_model(m) for m in ("aurora", "md785-vhf", "md785-uhf1", "md785-uhf3"))
+    k1, m16, r70 = _ch("K1", 69.0125), _ch("M16", 156.8), _ch("SK6AG70", 432.7875)
+    assert k1.tx_permitted(aurora)[0] and not k1.tx_permitted(vhf)[0]
+    assert m16.tx_permitted(vhf)[0] and not m16.tx_permitted(aurora)[0] and not m16.tx_permitted(uhf1)[0]
+    assert r70.tx_permitted(uhf1)[0] and not r70.tx_permitted(vhf)[0] and not r70.tx_permitted(uhf3)[0]
+    assert "136–174 MHz" in m16.tx_permitted(uhf1)[1] or "400–470 MHz" in m16.tx_permitted(uhf1)[1]
+    # tx_allowed: false spärrar alltid, oavsett modell
+    assert not _ch("X", 156.8, allowed=False).tx_permitted(vhf)[0]
+    # standard (ingen modell) = Aurora, som förut
+    assert k1.tx_permitted()[0] and not m16.tx_permitted()[0]
+
+
+def test_md785_controller_refuses_out_of_band_and_allows_in_band():
+    radio = MockMD785(get_model("md785-vhf"))
+    chans = [_ch("K1", 69.0125), _ch("M16", 156.8)]
+    c = RadioController(radio, chans, model=get_model("md785-vhf"))
+    with pytest.raises(TxRefused):
+        c.ptt_on("a")
+    c.select_channel("M16")
+    c.ptt_on("a")
+    assert radio.ptt_on and radio.commands[-1] == "MAP26:PTT=LOW"
+    c.ptt_off("a")
+    st = c.status()
+    assert st["model"]["id"] == "md785-vhf" and st["radio"]["model"] == "md785-vhf"
+
+
+def test_md785_settings_mock_only():
+    s = make_settings(radio_model="MD785-UHF1")
+    assert s.radio_model == "md785-uhf1"
+    with pytest.raises(ValueError):
+        Settings(mode="serial", pin="98765", token_secret="y" * 32, radio_model="md785-vhf").finalize()
+    with pytest.raises(ValueError):
+        make_settings(radio_model="okand")
+
+
+def test_md785_app_status(client_factory):
+    c = client_factory(radio_model="md785-vhf")
+    h = login(c)
+    st = c.get("/api/status", headers=h).json()
+    assert st["model"]["id"] == "md785-vhf" and st["radio"]["backend"] == "mock"
+    chans = c.get("/api/channels", headers=h).json()["channels"]
+    assert all(ch["tx_mojlig"] is False for ch in chans if ch["tx_mhz"] < 136 or ch["tx_mhz"] > 174)

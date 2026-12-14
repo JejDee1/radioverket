@@ -45,6 +45,7 @@ def _bool(v: str) -> bool:
 @dataclass
 class Settings:
     mode: str = "mock"                      # mock | serial
+    radio_model: str = "aurora"              # aurora | md785-vhf | md785-uhf1 | md785-uhf3
     pin: str = ""
     token_secret: str = ""
     token_ttl_hours: float = 12.0
@@ -80,6 +81,7 @@ class Settings:
         g = lambda k, d="": str(data.get(k, d)).strip()
         s = cls(
             mode=(g("RADIOVERKET_MODE", "mock") or "mock").lower(),
+            radio_model=(g("RADIOVERKET_MODEL", "aurora") or "aurora").lower(),
             pin=g("RADIOVERKET_PIN"),
             token_secret=g("RADIOVERKET_TOKEN_SECRET"),
             token_ttl_hours=float(g("RADIOVERKET_TOKEN_TTL_HOURS", "12") or 12),
@@ -112,6 +114,11 @@ class Settings:
         """Kontrollerar värdena och fyller i säkra standardval."""
         if self.mode not in ("mock", "serial"):
             raise ValueError("RADIOVERKET_MODE måste vara 'mock' eller 'serial' (nu: %r)" % self.mode)
+        from radio_models import get_model
+        model = get_model(self.radio_model)
+        self.radio_model = model.id
+        if self.mode == "serial" and not model.seriell_drivrutin:
+            raise ValueError("%s har ingen riktig drivrutin ännu – använd RADIOVERKET_MODE=mock." % model.namn)
         if self.max_tx_seconds <= 0 or self.heartbeat_timeout_seconds <= 0:
             raise ValueError("MAX_TX_SECONDS och HEARTBEAT_TIMEOUT_SECONDS måste vara större än 0")
         if self.mode == "serial":

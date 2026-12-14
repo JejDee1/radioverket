@@ -36,6 +36,8 @@ from channels import load_channels
 from config import Settings
 from controller import RadioController, TxRefused
 from mock_radio import MockRadio
+from md785_mock import MockMD785
+from radio_models import get_model
 from radio_base import RadioBackend, RadioError
 from watchdog import install_signal_handlers
 
@@ -61,6 +63,9 @@ class ToneBody(BaseModel):
 
 
 def build_radio(settings: Settings) -> RadioBackend:
+    model = get_model(settings.radio_model)
+    if model.id.startswith("md785"):
+        return MockMD785(model)  # finalize() har redan stoppat serieläge för MD785
     if settings.mode == "mock":
         return MockRadio(settings.ptt_function)
     wire_map = None
@@ -84,7 +89,8 @@ def create_app(settings: Optional[Settings] = None, radio: Optional[RadioBackend
             else create_audio(settings.audio_backend, settings.audio_sample_rate, settings.audio_frame_ms,
                               settings.audio_input_device, settings.audio_output_device)
     controller = RadioController(radio, channels, settings.max_tx_seconds, settings.heartbeat_timeout_seconds,
-                                 settings.start_channel, on_release=audio.flush_tx)
+                                 settings.start_channel, on_release=audio.flush_tx,
+                                 model=get_model(settings.radio_model))
     auth = AuthManager(settings.pin, settings.token_secret, settings.token_ttl_hours)
 
     @contextlib.asynccontextmanager
@@ -151,16 +157,16 @@ def create_app(settings: Optional[Settings] = None, radio: Optional[RadioBackend
 
     @app.get("/api/channels")
     def list_channels(user: dict = Depends(require_auth)):
-        return {"current": controller.current.id, "channels": [c.to_dict() for c in controller.channels]}
+        return {"current": controller.current.id, "channels": [c.to_dict(controller.model) for c in controller.channels]}
 
     @app.get("/api/channel")
     def get_channel(user: dict = Depends(require_auth)):
-        return controller.current.to_dict()
+        return controller.current.to_dict(controller.model)
 
     @app.post("/api/channel")
     def set_channel(body: ChannelBody, user: dict = Depends(require_auth)):
         try:
-            return controller.select_channel(body.id).to_dict()
+            return controller.select_channel(body.id).to_dict(controller.model)
         except TxRefused as e:
             refused(e)
 
@@ -233,7 +239,7 @@ def create_app(settings: Optional[Settings] = None, radio: Optional[RadioBackend
                         await ws.send_json({"type": "ptt", "ptt": controller.watchdog.snapshot()})
                     elif t == "channel":
                         ch = controller.select_channel(str(msg.get("id")))
-                        await ws.send_json({"type": "channel", "channel": ch.to_dict()})
+                        await ws.send_json({"type": "channel", "channel": ch.to_dict(controller.model)})
                     elif t == "tone":
                         controller.call_tone(owner, int(msg.get("call", -1)))
                         await ws.send_json({"type": "tone", "ok": True})

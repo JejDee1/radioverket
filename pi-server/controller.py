@@ -11,6 +11,7 @@ from typing import Callable, Dict, List, Optional
 
 from channels import Channel
 from radio_base import RadioBackend
+from radio_models import RadioModel, get_model
 from watchdog import PttWatchdog
 
 
@@ -24,8 +25,10 @@ class TxRefused(Exception):
 class RadioController:
     def __init__(self, radio: RadioBackend, channels: List[Channel], max_tx_seconds: float = 60.0,
                  heartbeat_timeout_seconds: float = 3.0, start_channel: str = "",
-                 clock: Callable[[], float] = time.monotonic, on_release: Optional[Callable[[], None]] = None):
+                 clock: Callable[[], float] = time.monotonic, on_release: Optional[Callable[[], None]] = None,
+                 model: Optional[RadioModel] = None):
         self.radio = radio
+        self.model: RadioModel = model or get_model("aurora")
         self.channels = channels
         self.by_id: Dict[str, Channel] = {c.id: c for c in channels}
         self.current: Channel = self.by_id.get(start_channel) or channels[0]
@@ -57,7 +60,7 @@ class RadioController:
 
     def ptt_on(self, owner: str) -> None:
         with self._lock:
-            ok, reason = self.current.tx_permitted()
+            ok, reason = self.current.tx_permitted(self.model)
             if not ok:
                 raise TxRefused(reason, 403)
             wd = self.watchdog
@@ -82,7 +85,7 @@ class RadioController:
 
     def call_tone(self, owner: str, n: int) -> None:
         with self._lock:
-            ok, reason = self.current.tx_permitted()
+            ok, reason = self.current.tx_permitted(self.model)
             if not ok:
                 raise TxRefused(reason, 403)
             if self.watchdog.active and self.watchdog.owner != owner:
@@ -94,7 +97,8 @@ class RadioController:
     def status(self) -> dict:
         return {
             "mode": self.radio.mode,
-            "channel": self.current.to_dict(),
+            "model": self.model.to_dict(),
+            "channel": self.current.to_dict(self.model),
             "ptt": self.watchdog.snapshot(),
             "radio": self.radio.status(),
             "server_time": time.time(),
