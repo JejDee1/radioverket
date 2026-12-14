@@ -1123,6 +1123,86 @@ function MdLcd({ m }: { m: MS }) {
     </div>
   );
 }
+
+type MdCableGeo = { w: number; h: number; d: string; px: number; py: number; qx: number; qy: number; pr: number };
+function MdCable() {
+  const ref = useRef<SVGSVGElement>(null);
+  const [g, setG] = useState<MdCableGeo | null>(null);
+  useEffect(() => {
+    const svg = ref.current; if (!svg) return;
+    const stage = svg.parentElement as HTMLElement;
+    const calc = () => {
+      const sr = stage.getBoundingClientRect();
+      const micEl = stage.querySelector(".mdmic"); const jackEl = stage.querySelector(".mdjack");
+      if (!micEl || !jackEl) return;
+      const mr = micEl.getBoundingClientRect(); const jr = jackEl.getBoundingClientRect();
+      if (jr.width < 2) { setG(null); return; }
+      const mob = window.innerWidth <= 700;
+      const J = { x: jr.left + jr.width / 2 - sr.left, y: jr.top + jr.height / 2 - sr.top };
+      const jr0 = jr.width / 2;
+      const S = mob ? { x: mr.left + mr.width * 0.07 - sr.left, y: mr.top - sr.top + 3 } : { x: mr.left + mr.width * 0.5 - sr.left, y: mr.bottom - sr.top - 3 };
+      const plen = mob ? jr0 * 0.95 : jr0 * 1.0;
+      let P: { x: number; y: number }, c1: { x: number; y: number }, c2: { x: number; y: number }, ang: number;
+      if (mob) {
+        // kabeln går upp från mikrofonens vänstra ände och in i kontakten underifrån
+        ang = -Math.PI / 2;
+        P = { x: J.x, y: J.y + jr0 * 0.7 + plen };
+        c1 = { x: S.x + (P.x - S.x) * 0.15, y: S.y - (S.y - P.y) * 0.95 };
+        c2 = { x: P.x - (P.x - S.x) * 0.55, y: P.y + (S.y - P.y) * 0.05 };
+      } else {
+        // kabeln går ner från mikrofonens undersida, i en båge under radion och upp till kontakten
+        ang = Math.PI * 0.8;
+        P = { x: J.x + Math.cos(ang) * (jr0 * 0.75 + plen), y: J.y + Math.sin(ang) * (jr0 * 0.75 + plen) };
+        const dip = Math.max(10, jr0 * 0.62);
+        c1 = { x: S.x + (P.x - S.x) * 0.04, y: S.y + dip * 1.6 };
+        c2 = { x: P.x - (P.x - S.x) * 0.5, y: Math.max(S.y, P.y) + dip * 1.25 };
+      }
+      // kubisk bézier, sampla och lägg på spiralformade slingor
+      const N = 260; const pts: { x: number; y: number }[] = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, u = 1 - t;
+        pts.push({ x: u*u*u*S.x + 3*u*u*t*c1.x + 3*u*t*t*c2.x + t*t*t*P.x, y: u*u*u*S.y + 3*u*u*t*c1.y + 3*u*t*t*c2.y + t*t*t*P.y });
+      }
+      const len: number[] = [0];
+      for (let i = 1; i <= N; i++) len.push(len[i-1] + Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y));
+      const L = len[N]; const pitch = mob ? 7.5 : Math.max(9, jr0 * 0.42); const amp = mob ? 4.2 : Math.max(4.5, jr0 * 0.2);
+      const out: string[] = [];
+      for (let i = 0; i <= N; i++) {
+        const a = pts[Math.max(0, i-1)], b = pts[Math.min(N, i+1)];
+        let tx = b.x - a.x, ty = b.y - a.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+        const f = len[i] / L; const env = Math.min(1, f / 0.08, (1 - f) / 0.08);
+        const ph = (len[i] / pitch) * Math.PI * 2;
+        const off = Math.sin(ph) * amp * env;
+        const x = pts[i].x - ty * off, y = pts[i].y + tx * off;
+        out.push((i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1));
+      }
+      // kontakt: från P rakt in mot kontaktens mitt, slutar strax innanför kanten
+      const ddx = J.x - P.x, ddy = J.y - P.y, dl = Math.hypot(ddx, ddy) || 1;
+      const Q = { x: J.x - (ddx / dl) * jr0 * 0.05, y: J.y - (ddy / dl) * jr0 * 0.05 };
+      setG({ w: sr.width, h: sr.height, d: out.join(" "), px: P.x, py: P.y, qx: Q.x, qy: Q.y, pr: jr0 * (mob ? 0.34 : 0.3) });
+    };
+    calc();
+    const ro = new ResizeObserver(calc); ro.observe(stage);
+    window.addEventListener("resize", calc);
+    const t1 = window.setTimeout(calc, 400); const t2 = window.setTimeout(calc, 1500);
+    return () => { ro.disconnect(); window.removeEventListener("resize", calc); clearTimeout(t1); clearTimeout(t2); };
+  }, []);
+  const pad = 60;
+  return (
+    <svg ref={ref} className="mdcable" aria-hidden="true" viewBox={g ? (-pad + " " + -pad + " " + (g.w + 2*pad) + " " + (g.h + 2*pad)) : "0 0 1 1"} preserveAspectRatio="none" style={{ left: -pad, top: -pad, width: "calc(100% + " + 2*pad + "px)", height: "calc(100% + " + 2*pad + "px)" }}>
+      {g ? (
+        <g>
+          <path d={g.d} fill="none" stroke="#1a1b1e" strokeWidth={g.pr * 1.25} strokeLinecap="round" strokeLinejoin="round" />
+          <path d={g.d} fill="none" stroke="#3a3c41" strokeWidth={g.pr * 0.38} strokeLinecap="round" strokeLinejoin="round" opacity="0.55" transform={"translate(0 " + (-g.pr * 0.28).toFixed(1) + ")"} />
+          <line x1={g.px} y1={g.py} x2={g.qx} y2={g.qy} stroke="#050505" strokeWidth={g.pr * 2.7} strokeLinecap="round" />
+          <line x1={g.px} y1={g.py} x2={g.qx} y2={g.qy} stroke="#232427" strokeWidth={g.pr * 2.2} strokeLinecap="round" />
+          <line x1={g.px + (g.qx - g.px) * 0.3} y1={g.py + (g.qy - g.py) * 0.3} x2={g.px + (g.qx - g.px) * 0.42} y2={g.py + (g.qy - g.py) * 0.42} stroke="#4a4d53" strokeWidth={g.pr * 2.2} />
+          <line x1={g.px + (g.qx - g.px) * 0.58} y1={g.py + (g.qy - g.py) * 0.58} x2={g.px + (g.qx - g.px) * 0.7} y2={g.py + (g.qy - g.py) * 0.7} stroke="#4a4d53" strokeWidth={g.pr * 2.2} />
+        </g>
+      ) : null}
+    </svg>
+  );
+}
 function Md785View({ x }: { x: MdCtx }) {
   const { m, mact, mptt } = x;
   const pwT = useRef<number | null>(null);
@@ -1142,14 +1222,12 @@ function Md785View({ x }: { x: MdCtx }) {
   return (
     <div className={"mdv" + (m.on ? "" : " offp")}>
       <div className="mdstage">
+        <MdCable />
         <div className="mdmicwrap">
-          <svg className="mdcord" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M100 8 C 80 8, 76 20, 70 24 S 58 14, 52 22 S 42 34, 36 28 S 26 18, 20 30 S 14 50, 10 60" fill="none" stroke="#050505" strokeWidth="4" strokeLinecap="round" />
-          </svg>
           <div className={"mdmic" + (m.ptt ? " tx" : "")}>
             <button className="mdmtop" title="Programmerbar knapp på handmikrofonen (i simulatorn: monitor)" aria-label="Mikrofonens orange knapp – monitor" onClick={() => mact({ type: "mon" })} />
             <div className="mdgrill" aria-hidden="true" />
-            <span className="mdmlogo">Hytera</span>
+            <span className="mdmlogo mdbrand"><span className="bemb"><Image src={EMBLEM} alt="" width="100%" ratio="1400/1400" /></span><span className="bword">Radioverket</span></span>
             <button className={"mdptt" + (m.ptt ? " tx" : "")} style={{ touchAction: "none" }} aria-label="PTT på handmikrofonen – håll för att sända (eller Mellanslag)" {...hold}><span>{m.ptt ? "SÄNDER" : "PTT"}</span></button>
           </div>
         </div>
@@ -1197,7 +1275,7 @@ function Md785View({ x }: { x: MdCtx }) {
                 <div className="mdtop">
                   <button className={"mdpwr" + (m.on ? " on" : "")} title={m.on ? "Strömbrytare – tryck för att stänga av" : "Strömbrytare – håll för att slå på"} aria-label="Strömbrytare" onPointerDown={pwDown} onPointerUp={pwUp} onPointerLeave={pwUp} />
                   <span className={"mdled" + led} aria-label="Statusindikator" />
-                  <span className="mdlogo">Hytera</span>
+                  <span className="mdlogo mdbrand"><span className="bemb"><Image src={EMBLEM} alt="Radioverkets emblem" width="100%" ratio="1400/1400" /></span><span className="bword">Radioverket</span></span>
                 </div>
                 <div className="mdspk" aria-hidden="true" />
                 <span className="mdtxt">DIGITAL MOBILE RADIO</span>
@@ -1968,9 +2046,9 @@ const CSS = [
   "@media (max-width:700px){.rv.m .modern{background:#091424!important}.rv.m .pttc{background:transparent!important;border:0!important;box-shadow:none!important}}",
   "@media (max-width:700px){.hjbody{padding:0 14px 18px}}",
   ".mdv{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px 18px 8px;color:#F1F5F9}",
-  ".mdstage{width:100%;max-width:1320px;display:flex;align-items:flex-end;justify-content:center;gap:0}",
-  ".mdmicwrap{position:relative;flex:0 0 clamp(84px,10vw,140px);display:flex;flex-direction:column;align-items:center;margin-right:clamp(12px,1.6vw,24px);z-index:2}",
-  ".mdcord{position:absolute;right:-30%;top:58%;width:90%;height:38%;z-index:-1}",
+  ".mdstage{position:relative;width:100%;max-width:1320px;display:flex;align-items:flex-end;justify-content:center;gap:0}",
+  ".mdmicwrap{position:relative;min-width:0;flex:0 0 clamp(84px,10vw,140px);display:flex;flex-direction:column;align-items:center;margin-right:clamp(12px,1.6vw,24px);z-index:2}",
+  ".mdcable{position:absolute;pointer-events:none;z-index:3;overflow:visible}",
   ".mdmic{position:relative;width:100%;aspect-ratio:.42/1;border-radius:40px 40px 34px 34px;background:linear-gradient(90deg,#0b0b0c,#2a2b2e 30%,#1d1e20 70%,#0b0b0c);box-shadow:0 14px 26px rgba(0,0,0,.6),inset 0 2px 0 #3a3c40;display:flex;flex-direction:column;align-items:center;padding-top:12%}",
   ".mdmtop{position:absolute;top:-4%;left:50%;transform:translateX(-50%);width:34%;height:6%;border-radius:8px 8px 3px 3px;border:0;background:#E8731C;box-shadow:inset 0 -2px 0 #9a4a0f}",
   ".mdgrill{width:56%;height:46%;border-radius:12px;background:repeating-linear-gradient(90deg,#060606 0 4px,#26272a 4px 7px);box-shadow:inset 0 0 0 2px #070707}",
@@ -2032,6 +2110,8 @@ const CSS = [
   ".mdpwr{width:3.4cqw;height:3.4cqw;border-radius:50%;border:0;background:radial-gradient(circle at 45% 40%,#ff6a5c,#b3150c);box-shadow:0 .35cqw 0 #4d0904}.mdpwr.on{box-shadow:0 .35cqw 0 #4d0904,0 0 1.2cqw rgba(255,90,77,.55)}",
   ".mdled{width:1.2cqw;height:1.2cqw;border-radius:50%;background:#2a2b2e}.mdled.idle{background:#1f6f3f}.mdled.rx{background:#3DDC84;box-shadow:0 0 1cqw #3DDC84}.mdled.tx{background:#ff4036;box-shadow:0 0 1cqw #ff4036}.mdled.em{background:#ff4036;animation:mdblink .5s steps(2) infinite}",
   ".mdlogo{margin-left:auto;font-weight:800;font-style:italic;font-size:2.6cqw;color:#e8eaee}",
+  ".mdbrand{display:inline-flex;align-items:center;gap:.6cqw}.mdbrand .bemb{width:2.6cqw;flex:0 0 auto;filter:grayscale(1) brightness(2.2)}.mdbrand .bword{font-weight:700;font-style:italic;font-size:2.3cqw;letter-spacing:.01em;color:#f4f4f4;white-space:nowrap}",
+  ".mdmlogo.mdbrand{flex-direction:column;gap:.3cqw;max-width:92%}.mdmlogo .bemb{width:2.4cqw}.mdmlogo .bword{font-size:1.35cqw}",
   ".mdspk{flex:1;min-height:0;border-radius:.8cqw;background:repeating-linear-gradient(180deg,#060606 0 .7cqw,#2a2b2f .7cqw 1.4cqw);box-shadow:inset 0 0 0 .3cqw #0b0c0d}",
   ".mdtxt{font-size:1.05cqw;font-weight:700;letter-spacing:.16em;color:#9aa0a8;text-align:center;white-space:nowrap}",
   ".mdv.offp .mdface button:not(.mdpwr){opacity:.85}",
@@ -2044,11 +2124,10 @@ const CSS = [
   ".mdv{padding:6px 8px;gap:6px;justify-content:flex-start}",
   ".mdstage{flex:1;min-height:0;flex-direction:column-reverse;align-items:stretch;gap:8px}",
   ".mdmicwrap{flex:none;margin:0;width:100%}",
-  ".mdcord{display:none}",
   ".mdmic{aspect-ratio:auto;height:62px;flex-direction:row;padding:0 12px;border-radius:30px;gap:10px;justify-content:flex-start}",
   ".mdmtop{position:static;transform:none;width:30px;height:30px;border-radius:50%;order:3}",
   ".mdgrill{width:22%;height:60%;border-radius:10px}",
-  ".mdmlogo{margin:0;font-size:13px;order:4}",
+  ".mdmlogo{margin:0;font-size:13px;order:4}.mdmlogo.mdbrand{gap:5px}.mdmlogo .bemb{width:18px}.mdmlogo .bword{font-size:14px}",
   ".mdptt{position:static;flex:1;height:46px;border-radius:24px;background:linear-gradient(180deg,#f08a3c,#c9601a);color:#fff;order:2}",
   ".mdptt span{writing-mode:horizontal-tb;transform:none;font-size:17px;letter-spacing:.16em}",
   ".mdunit{flex:1;min-height:0;max-width:none;padding:0;display:flex}",
@@ -2057,7 +2136,7 @@ const CSS = [
   ".mdmodel{top:20px;left:14px;font-size:11px}",
   ".mdface{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:'R R' 'C C' 'P P' 'L N';gap:10px;padding:26px 12px 12px}",
   ".mdR{flex-direction:row;align-items:center;gap:10px;height:40px}",
-  ".mdtop{order:2;gap:8px}.mdpwr{width:30px;height:30px}.mdled{width:12px;height:12px}.mdlogo{font-size:22px}",
+  ".mdtop{order:2;gap:8px}.mdpwr{width:30px;height:30px}.mdled{width:12px;height:12px}.mdlogo{font-size:22px}.mdtop .mdbrand{gap:6px}.mdtop .mdbrand .bemb{width:20px}.mdtop .mdbrand .bword{font-size:19px}",
   ".mdspk{order:1;flex:1;height:30px;border-radius:6px;background:repeating-linear-gradient(180deg,#060606 0 4px,#2a2b2f 4px 8px)}",
   ".mdtxt{display:none}",
   ".mdlcd{border-radius:8px;padding:8px 22px 8px 12px;box-shadow:inset 0 0 0 3px #0a0b0c,0 0 0 2px #2a2b2e}",
@@ -2078,7 +2157,7 @@ const CSS = [
   ".mdkptr{width:5px;margin-left:-2.5px}",
   ".mdkmode{bottom:-16px;font-size:10px}",
   ".mdemg{width:44px;height:34px;border-radius:8px;font-size:18px;margin:0;box-shadow:0 3px 0 #6c1f07}",
-  ".mdjack{display:none}",
+  ".mdjack{display:block;width:34px;height:34px;box-shadow:0 0 0 3px #0a0a0b}",
   ".mdN{gap:8px;justify-content:flex-end}",
   ".mdrock{gap:6px}.mdrock button{width:34px;height:52px;border-radius:14px;font-size:13px;box-shadow:0 3px 0 #070707}",
   ".mdnavc{grid-template-columns:auto auto;grid-template-rows:auto auto;grid-template-areas:'pad red' 'pad grn';align-items:center;gap:8px;height:auto;flex:1}",
