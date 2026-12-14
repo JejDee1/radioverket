@@ -1154,7 +1154,6 @@ function Md785View({ x }: { x: MdCtx }) {
           </div>
         </div>
         <div className="mdunit">
-          <div className="mdbr" aria-hidden="true"><i className="l" /><i className="r" /></div>
           <div className="mdbody">
             <div className="mdribs" aria-hidden="true" />
             <span className="mdmodel">MD785</span>
@@ -1970,7 +1969,7 @@ const CSS = [
   "@media (max-width:700px){.hjbody{padding:0 14px 18px}}",
   ".mdv{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px 18px 8px;color:#F1F5F9}",
   ".mdstage{width:100%;max-width:1320px;display:flex;align-items:flex-end;justify-content:center;gap:0}",
-  ".mdmicwrap{position:relative;flex:0 0 clamp(84px,10vw,140px);display:flex;flex-direction:column;align-items:center;margin-right:clamp(14px,2vw,30px);z-index:2}",
+  ".mdmicwrap{position:relative;flex:0 0 clamp(84px,10vw,140px);display:flex;flex-direction:column;align-items:center;margin-right:clamp(12px,1.6vw,24px);z-index:2}",
   ".mdcord{position:absolute;right:-30%;top:58%;width:90%;height:38%;z-index:-1}",
   ".mdmic{position:relative;width:100%;aspect-ratio:.42/1;border-radius:40px 40px 34px 34px;background:linear-gradient(90deg,#0b0b0c,#2a2b2e 30%,#1d1e20 70%,#0b0b0c);box-shadow:0 14px 26px rgba(0,0,0,.6),inset 0 2px 0 #3a3c40;display:flex;flex-direction:column;align-items:center;padding-top:12%}",
   ".mdmtop{position:absolute;top:-4%;left:50%;transform:translateX(-50%);width:34%;height:6%;border-radius:8px 8px 3px 3px;border:0;background:#E8731C;box-shadow:inset 0 -2px 0 #9a4a0f}",
@@ -1979,10 +1978,7 @@ const CSS = [
   ".mdptt{position:absolute;left:-14%;top:30%;width:22%;height:40%;border-radius:10px 4px 4px 10px;border:0;background:linear-gradient(90deg,#2a2b2e,#141516);color:#cfd3d8;box-shadow:-2px 3px 6px rgba(0,0,0,.6)}",
   ".mdptt span{display:block;writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;font-weight:800;letter-spacing:.14em;margin:0 auto}",
   ".mdptt.tx,.mdptt:active{background:#D32F2F;color:#fff}",
-  ".mdunit{position:relative;flex:1 1 auto;min-width:0;max-width:calc((100dvh - 300px) * 2.6);padding:0 3.2% 3%}",
-  ".mdbr{position:absolute;left:0;right:0;top:22%;bottom:0;border-radius:10px;border:10px solid #111214;border-top:0;background:transparent;box-shadow:0 18px 30px rgba(0,0,0,.55)}",
-  ".mdbr i{position:absolute;top:8%;width:clamp(18px,2.6vw,34px);aspect-ratio:1;border-radius:50%;background:repeating-conic-gradient(#0c0c0d 0 15deg,#2c2d30 15deg 30deg);box-shadow:0 2px 4px #000,inset 0 0 0 3px #1b1c1e}",
-  ".mdbr i.l{left:-10px;transform:translateX(-60%)}.mdbr i.r{right:-10px;transform:translateX(60%)}",
+  ".mdunit{position:relative;flex:1 1 auto;min-width:0;max-width:calc((100dvh - 300px) * 2.6);padding:0}",
   ".mdbody{position:relative;container-type:inline-size;aspect-ratio:2.6/1;border-radius:14px 14px 18px 18px;background:linear-gradient(180deg,#1f2023,#151618);box-shadow:0 2px 0 #3a3c40 inset,0 20px 40px rgba(0,0,0,.6);display:flex;flex-direction:column;overflow:hidden}",
   ".mdribs{flex:0 0 9%;background:repeating-linear-gradient(90deg,#0d0e0f 0 1.4cqw,#2b2c30 1.4cqw 2.1cqw);border-bottom:2px solid #050505}",
   ".mdmodel{position:absolute;top:10.5%;left:3.2cqw;font-size:1.25cqw;font-weight:800;letter-spacing:.2em;color:#9aa0a8;z-index:1}",
@@ -2056,7 +2052,6 @@ const CSS = [
   ".mdptt{position:static;flex:1;height:46px;border-radius:24px;background:linear-gradient(180deg,#f08a3c,#c9601a);color:#fff;order:2}",
   ".mdptt span{writing-mode:horizontal-tb;transform:none;font-size:17px;letter-spacing:.16em}",
   ".mdunit{flex:1;min-height:0;max-width:none;padding:0;display:flex}",
-  ".mdbr{display:none}",
   ".mdbody{flex:1;aspect-ratio:auto;min-height:0;border-radius:16px}",
   ".mdribs{flex:0 0 14px}",
   ".mdmodel{top:20px;left:14px;font-size:11px}",
