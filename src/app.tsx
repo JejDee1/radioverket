@@ -1289,7 +1289,7 @@ function Md785View({ x }: { x: MdCtx }) {
                 <div className="mdtop">
                   <button className={"mdpwr" + (m.on ? " on" : "")} title={m.on ? "Strömbrytare – tryck för att stänga av" : "Strömbrytare – håll för att slå på"} aria-label="Strömbrytare" onPointerDown={pwDown} onPointerUp={pwUp} onPointerLeave={pwUp} />
                   <span className={"mdled" + led} aria-label="Statusindikator" />
-                  <span className="mdlogo mdbrand"><span className="bemb"><Image src={EMBLEM} alt="Radioverkets emblem" width="100%" ratio="1400/1400" /></span><span className="bword">Radioverket</span></span>
+                  <span className="mdlogo mdbrand"><span className="bemb"><Image src={EMBLEM} alt="Radioverkets emblem" width="100%" ratio="1400/1400" /></span><svg className="bword mdlogoword" viewBox="0 0 100 17" role="img" aria-label="Radioverket" preserveAspectRatio="xMaxYMid meet"><text x="100" y="13" textAnchor="end" textLength="98" lengthAdjust="spacingAndGlyphs">Radioverket</text></svg></span>
                 </div>
                 <div className="mdspk" aria-hidden="true" />
                 <span className="mdtxt">DIGITAL MOBILE RADIO</span>
@@ -2121,10 +2121,10 @@ const CSS = [
   ".mdpad .u{grid-area:u}.mdpad .d{grid-area:d}.mdpad .l{grid-area:l}.mdpad .r{grid-area:r}",
   ".mdpad .ok{grid-area:ok;border-radius:50%;background:linear-gradient(180deg,#3a3c40,#232427);font-size:1.5cqw;box-shadow:0 .3cqw 0 #050505}",
   ".mdtop{display:flex;align-items:center;gap:1cqw}",
-  ".mdpwr{width:3.4cqw;height:3.4cqw;border-radius:50%;border:0;background:radial-gradient(circle at 45% 40%,#ff6a5c,#b3150c);box-shadow:0 .35cqw 0 #4d0904}.mdpwr.on{box-shadow:0 .35cqw 0 #4d0904,0 0 1.2cqw rgba(255,90,77,.55)}",
-  ".mdled{width:1.2cqw;height:1.2cqw;border-radius:50%;background:#2a2b2e}.mdled.idle{background:#1f6f3f}.mdled.rx{background:#3DDC84;box-shadow:0 0 1cqw #3DDC84}.mdled.tx{background:#ff4036;box-shadow:0 0 1cqw #ff4036}.mdled.em{background:#ff4036;animation:mdblink .5s steps(2) infinite}",
+  ".mdpwr{flex:0 0 auto;flex-shrink:0;width:3.4cqw;height:3.4cqw;min-width:3.4cqw;aspect-ratio:1;border-radius:50%;border:0;background:radial-gradient(circle at 45% 40%,#ff6a5c,#b3150c);box-shadow:0 .35cqw 0 #4d0904}.mdpwr.on{box-shadow:0 .35cqw 0 #4d0904,0 0 1.2cqw rgba(255,90,77,.55)}",
+  ".mdled{flex:0 0 auto;flex-shrink:0;width:1.2cqw;height:1.2cqw;min-width:1.2cqw;aspect-ratio:1;border-radius:50%;background:#2a2b2e}.mdled.idle{background:#1f6f3f}.mdled.rx{background:#3DDC84;box-shadow:0 0 1cqw #3DDC84}.mdled.tx{background:#ff4036;box-shadow:0 0 1cqw #ff4036}.mdled.em{background:#ff4036;animation:mdblink .5s steps(2) infinite}",
   ".mdlogo{margin-left:auto;font-weight:800;font-style:italic;font-size:2.6cqw;color:#e8eaee}",
-  ".mdbrand{display:inline-flex;align-items:center;gap:.6cqw}.mdbrand .bemb{width:2.6cqw;flex:0 0 auto;filter:grayscale(1) brightness(2.2)}.mdbrand .bword{font-weight:700;font-style:italic;font-size:2.3cqw;letter-spacing:.01em;color:#f4f4f4;white-space:nowrap}",
+  ".mdbrand{display:inline-flex;align-items:center;gap:.6cqw}.mdlogo.mdbrand{flex:1 1 auto;min-width:0;justify-content:flex-end;overflow:hidden}.mdlogo .bemb{flex:0 0 auto}.mdlogoword{display:block;flex:1 1 auto;min-width:0;width:auto;max-width:11cqw;height:auto;overflow:visible}.mdlogoword text{font-family:'Barlow',system-ui,sans-serif;font-weight:700;font-style:italic;font-size:14px;letter-spacing:.01em;fill:#f4f4f4}.mdbrand .bemb{width:2.6cqw;flex:0 0 auto;filter:grayscale(1) brightness(2.2)}.mdbrand .bword{font-weight:700;font-style:italic;font-size:2.3cqw;letter-spacing:.01em;color:#f4f4f4;white-space:nowrap}",
   ".mdmlogo.mdbrand{flex-direction:column;gap:.3cqw;max-width:92%}.mdmlogo .bemb{width:2.4cqw}.mdmlogo .bword{font-size:1.35cqw}",
   ".mdmicword{display:block;width:100%;height:auto;overflow:visible}.mdmicword text{font-family:'Barlow',system-ui,sans-serif;font-weight:700;font-style:italic;font-size:14px;letter-spacing:.01em;fill:#f4f4f4}.mdmlogo.mdbrand{width:84%;max-width:84%}",
   ".mdspk{flex:1;min-height:0;border-radius:.8cqw;background:repeating-linear-gradient(180deg,#060606 0 .7cqw,#2a2b2f .7cqw 1.4cqw);box-shadow:inset 0 0 0 .3cqw #0b0c0d}",
@@ -2151,7 +2151,7 @@ const CSS = [
   ".mdmodel{top:20px;left:14px;font-size:11px}",
   ".mdface{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:'R R' 'C C' 'P P' 'L N';gap:10px;padding:26px 12px 12px}",
   ".mdR{flex-direction:row;align-items:center;gap:10px;height:40px}",
-  ".mdtop{order:2;gap:8px}.mdpwr{width:30px;height:30px}.mdled{width:12px;height:12px}.mdlogo{font-size:22px}.mdtop .mdbrand{gap:6px}.mdtop .mdbrand .bemb{width:20px}.mdtop .mdbrand .bword{font-size:19px}",
+  ".mdtop{order:2;gap:8px}.mdpwr{width:30px;height:30px}.mdled{width:12px;height:12px}.mdlogo{font-size:22px}.mdtop .mdbrand{gap:6px}.mdtop .mdbrand .bemb{width:20px}.mdtop .mdbrand .bword{font-size:19px}.mdtop{flex:0 0 auto}.mdlogo.mdbrand{flex:0 0 auto}.mdtop .mdlogoword{flex:0 0 auto;width:100px;max-width:none}",
   ".mdspk{order:1;flex:1;height:30px;border-radius:6px;background:repeating-linear-gradient(180deg,#060606 0 4px,#2a2b2f 4px 8px)}",
   ".mdtxt{display:none}",
   ".mdlcd{border-radius:8px;padding:8px 22px 8px 12px;box-shadow:inset 0 0 0 3px #0a0b0c,0 0 0 2px #2a2b2e}",
