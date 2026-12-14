@@ -106,7 +106,7 @@ def test_channels_json_policy():
     for ch in chans:
         if ch.grupp.startswith("69 MHz"):
             assert ch.tx_allowed is True and ch.in_band()
-        if ch.grupp in ("Marin VHF", "Repeatrar GBG"):
+        if ch.grupp in ("Marin VHF", "Repeatrar GBG", "Repeatrar Blekinge"):
             assert ch.tx_allowed is False and not ch.tx_permitted()[0]
 
 
@@ -421,3 +421,11 @@ def test_md785_app_status(client_factory):
     assert st["model"]["id"] == "md785-vhf" and st["radio"]["backend"] == "mock"
     chans = c.get("/api/channels", headers=h).json()["channels"]
     assert all(ch["tx_mojlig"] is False for ch in chans if ch["tx_mhz"] < 136 or ch["tx_mhz"] > 174)
+
+
+def test_blekinge_repeaters_present_and_locked():
+    chans = {ch.id: ch for ch in load_channels(make_settings().resolve("channels.json"))}
+    for cid, rx in (("R19", 145.75), ("R20", 145.725), ("R21", 434.75), ("R22", 434.875)):
+        assert cid in chans, cid
+        assert chans[cid].rx_mhz == rx
+        assert chans[cid].tx_allowed is False

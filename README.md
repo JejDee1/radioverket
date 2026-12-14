@@ -50,6 +50,19 @@ Källor: PTSFS 2025:1 (69 MHz), SSA distrikt 0 (70,1375 MHz), svensk Wikipedia "
 
 Källor: RepeaterBook och https://sk6ag.org/repeaterinfo/. Göteborgs analoga 2 m-repeater RV52 (145,650 MHz) och 70 cm-repeater RU372 (434,650 MHz) är inte med eftersom källan inte anger infrekvensen.
 
+### Repeatrar Blekinge (Karlskrona med omnejd)
+
+Fyra repeatrar i Blekinge, R19–R22, i samma filtergrupp **Repeatrar** i Radioverket-vyn och i Aurora C52/P500:s kanalbank, samt i en egen MD785-zon **BLEKINGE**. Alla ligger utanför 68–88 MHz och är därför spärrade för sändning på Aurora (tx_allowed: false).
+
+| Kanal | Signal | Plats | Band | RX (ut) | TX (in) | Mode | Ton | Källa |
+|---|---|---|---|---|---|---|---|---|
+| R19 | SK7RFJ | Karlskrona | 2 m | 145,750 | 145,150 | FM | CTCSS 156,7 Hz | RepeaterBook |
+| R20 | SK7JL | Spjutsbygd | 2 m | 145,725 | 145,100 | FM | CTCSS 79,7 Hz | RepeaterBook, sk7rfl.se |
+| R21 | SK7FK | Karlskrona | 70 cm | 434,750 | 432,750 | FM | ej angiven, KONTROLLERA (test/begränsad drift) | RepeaterBook |
+| R22 | SK7JL-B | Spjutsbygd | 70 cm | 434,875 | 432,875 | D-Star | – | RepeaterBook |
+
+Ingen DMR-repeater i Karlskrona/Blekinge hittades i RepeaterBook. SK7RGM Olofström är listad som länk och är inte med. För SK7JL anger RepeaterBook skift −0,6 MHz men infrekvens 145,100 (0,625 MHz under utfrekvensen) – KONTROLLERA.
+
 ## Ljud (Web Audio)
 
 Allt ljud syntetiseras i webbläsaren (Web Audio API), på som standard, med knappen **Ljud: På/Av** i verktygsraden. Ljudet startar efter första klick/tryck.

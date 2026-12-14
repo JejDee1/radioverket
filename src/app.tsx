@@ -240,6 +240,16 @@ const REPEATERS: { call: string; place: string; band: string; out: number; inp: 
   { call: "SK6RBS", place: "Borås", band: "70 cm UHF", out: 434.800, inp: 432.800, mode: "FM", tone: "CTCSS 114,8 Hz", src: "RepeaterBook" },
   { call: "SK6BA", place: "Skene", band: "70 cm UHF", out: 434.950, inp: 432.950, mode: "FM · EchoLink · IRLP", tone: "CTCSS 94,8 Hz", src: "RepeaterBook, sk6ba.se" },
 ];
+/* Amatörrepeatrar i Blekinge (Karlskrona med omnejd, SM7).
+   Källor: RepeaterBook (detaljsidor ID 6571, 15535, 6702, 6742) och sk7rfl.se (SK7JL Spjutsbygd R5 145,725, länkad med SK7RFL/SK7RN).
+   Ingen DMR-repeater i Karlskrona/Blekinge hittades i RepeaterBook. SK7RGM Olofström är listad som "Typ: Länk" och är därför inte med. */
+const BLEKINGE_REPEATERS: typeof REPEATERS = [
+  { call: "SK7RFJ", place: "Karlskrona", band: "2 m VHF", out: 145.750, inp: 145.150, mode: "FM", tone: "CTCSS 156,7 Hz", src: "RepeaterBook" },
+  { call: "SK7JL", place: "Spjutsbygd", band: "2 m VHF", out: 145.725, inp: 145.100, mode: "FM", tone: "CTCSS 79,7 Hz", src: "RepeaterBook, sk7rfl.se" },
+  { call: "SK7FK", place: "Karlskrona", band: "70 cm UHF", out: 434.750, inp: 432.750, mode: "FM", tone: "subton ej angiven · KONTROLLERA (RepeaterBook: test/begränsad drift)", src: "RepeaterBook" },
+  { call: "SK7JL-B", place: "Spjutsbygd", band: "70 cm UHF", out: 434.875, inp: 432.875, mode: "D-Star", tone: "", src: "RepeaterBook" },
+];
+const ALL_REPEATERS = REPEATERS.concat(BLEKINGE_REPEATERS);
 function rpHw(band: string): string {
   if (band === "2 m VHF") return "UTANFÖR 68–88 MHz · 2 m kräver C54/TRX3001 C eller extern radio";
   if (band === "70 cm UHF") return "UTANFÖR 68–88 MHz · 70 cm kräver C55 eller extern radio";
@@ -259,12 +269,12 @@ const CHANNELS: Ch[] = (() => {
   out.push({ code: "L1", short: "FRITID L1", name: "Fritidsbåtar L1 – mellan fartyg (Norden)", mhz: 155.5, rx: 155.5, dup: false, w: 25, g: "MA" });
   out.push({ code: "L2", short: "FRITID L2", name: "Fritidsbåtar L2 – mellan fartyg (Norden)", mhz: 155.525, rx: 155.525, dup: false, w: 25, g: "MA" });
   out.push({ code: "L3", short: "FRITID L3", name: "Fritidsbåtar L3 – mellan fartyg (FI, IS, NO)", mhz: 155.65, rx: 155.65, dup: false, w: 25, g: "MA" });
-  REPEATERS.forEach((r, i) => {
+  ALL_REPEATERS.forEach((r, i) => {
     const inBand = r.out >= 68 && r.out <= 88;
     out.push({
       code: "R" + (i + 1 < 10 ? "0" : "") + (i + 1), short: r.call, g: "RP", w: 25, dup: true,
       mhz: r.inp, rx: r.out, band: r.band,
-      name: r.call + " – " + r.place + " · " + r.band + " repeater · " + r.mode,
+      name: r.call + " – " + r.place + (i >= REPEATERS.length ? " (Blekinge)" : "") + " · " + r.band + " repeater · " + r.mode,
       note: (r.tone ? r.tone + " · " : "") + (inBand ? "Inom 68–88 MHz" : rpHw(r.band)),
       hw: inBand ? "Inom 68–88 MHz" : rpHw(r.band),
     });
@@ -281,14 +291,14 @@ const GROUPS: { id: "alla" | Grp; label: string }[] = [
   { id: "AK", label: "Åkeririks" },
   { id: "AM", label: "Amatör 4 m" },
   { id: "MA", label: "Marin VHF" },
-  { id: "RP", label: "Repeatrar GBG" },
+  { id: "RP", label: "Repeatrar" },
 ];
 const GNOTE: Record<Grp, string> = {
   K25: "69,0–69,2 MHz landmobil, 25 W e.r.p., 25 kHz kanalbredd (PTSFS 2025:1). Kanal 1 (69,0125 MHz): endast mobila sändare i Västra Götalands och Hallands län.",
   K5: "69,600–69,725 MHz mobila sändare, max 5 W e.r.p., 12,5 kHz kanalbredd, sändningscykel högst 10 % (PTSFS 2025:1).",
   AK: "Åkeririks 1–4 (85,9375 / 85,9625 / 86,6625 / 87,2875 MHz) är uppgifter från en community-lista och inte verifierade mot PTS. Kräver tillstånd.",
   AM: "70 MHz (4 m) är inget allmänt amatörband i Sverige. 70,1375 MHz kräver särskilt tillstånd från PTS – sänd bara med giltigt tillstånd och din anropssignal.",
-  RP: "Amatörrepeatrar i och kring Göteborg/Fotskäl. RX = repeaterns utfrekvens (lyssna), TX = repeaterns infrekvens (sänd). Ingen av dem ligger inom 68–88 MHz: 2 m (144–146 MHz) kräver C54/TRX3001 C eller extern radio, 70 cm (432–438 MHz) kräver C55 eller extern radio, och 6 m ligger också utanför. Alla är därför bara simulerade på Aurora. Sändning kräver amatörradiocertifikat. Källor: RepeaterBook och sk6ag.org.",
+  RP: "Amatörrepeatrar i och kring Göteborg/Fotskäl samt i Blekinge (Karlskrona och Spjutsbygd). RX = repeaterns utfrekvens (lyssna), TX = repeaterns infrekvens (sänd). Ingen av dem ligger inom 68–88 MHz: 2 m (144–146 MHz) kräver C54/TRX3001 C eller extern radio, 70 cm (432–438 MHz) kräver C55 eller extern radio, och 6 m ligger också utanför. Alla är därför bara simulerade på Aurora. Sändning kräver amatörradiocertifikat. Källor: RepeaterBook och sk6ag.org.",
   MA: "Marin VHF 156–162 MHz kräver C54/TRX3001 C-hårdvara (146–174 MHz). Aurora med TRX3001 B täcker 68–88 MHz, så de här kanalerna är bara simulerade. Kanal 70, 87B, 88B (DSC/AIS) och ASM 2027/2028 ingår inte. Sändning kräver tillstånd och behörigt certifikat.",
 };
 const WHO = ["Centralen", "Lastbil 7", "Åkeri 14", "Hamnen", "Bil 22", "Lagret"];
@@ -312,6 +322,10 @@ const MD_ZONES: MdZone[] = (() => {
   }));
   zones.push({ name: "2 m REPEATRAR", ch: rp("2 m VHF") });
   zones.push({ name: "70 cm REPEATRAR", ch: rp("70 cm UHF") });
+  zones.push({ name: "BLEKINGE", ch: BLEKINGE_REPEATERS.map((r) => ({
+    alias: r.call, info: r.place, rx: r.out, tx: r.inp, mode: mdModeOf(r.mode),
+    note: r.band.replace(" VHF", "").replace(" UHF", "") + " · " + r.mode + (r.tone ? " · " + r.tone : ""),
+  })) });
   const marine: MdCh[] = MARINE.map((m) => ({ alias: "MARIN " + m[0], info: m[3].split(" · ")[0].split(" (")[0], rx: m[2], tx: m[1], mode: "FM" as MdMode, note: m[4] || (m[5] === 1 ? "max 1 W" : "") }));
   marine.push({ alias: "FRITID L1", info: "Mellan fartyg (Norden)", rx: 155.5, tx: 155.5, mode: "FM", note: "" });
   marine.push({ alias: "FRITID L2", info: "Mellan fartyg (Norden)", rx: 155.525, tx: 155.525, mode: "FM", note: "" });
@@ -1227,7 +1241,7 @@ function Md785View({ x }: { x: MdCtx }) {
           <div className={"mdmic" + (m.ptt ? " tx" : "")}>
             <button className="mdmtop" title="Programmerbar knapp på handmikrofonen (i simulatorn: monitor)" aria-label="Mikrofonens orange knapp – monitor" onClick={() => mact({ type: "mon" })} />
             <div className="mdgrill" aria-hidden="true" />
-            <span className="mdmlogo mdbrand"><span className="bemb"><Image src={EMBLEM} alt="" width="100%" ratio="1400/1400" /></span><span className="bword">Radioverket</span></span>
+            <span className="mdmlogo mdbrand"><span className="bemb"><Image src={EMBLEM} alt="" width="100%" ratio="1400/1400" /></span><svg className="bword mdmicword" viewBox="0 0 100 17" role="img" aria-label="Radioverket" preserveAspectRatio="xMidYMid meet"><text x="50" y="13" textAnchor="middle" textLength="96" lengthAdjust="spacingAndGlyphs">Radioverket</text></svg></span>
             <button className={"mdptt" + (m.ptt ? " tx" : "")} style={{ touchAction: "none" }} aria-label="PTT på handmikrofonen – håll för att sända (eller Mellanslag)" {...hold}><span>{m.ptt ? "SÄNDER" : "PTT"}</span></button>
           </div>
         </div>
@@ -1314,7 +1328,7 @@ function hwBadge(c: Ch): string {
   }
   return "Aurora 68–88 MHz";
 }
-const RV_GROUPS: Record<string, string> = { alla: "Alla", K25: "69 MHz · 25 W", K5: "69 MHz · 5 W", AK: "Åkeri", AM: "4 m", MA: "Marin VHF", RP: "Repeatrar GBG" };
+const RV_GROUPS: Record<string, string> = { alla: "Alla", K25: "69 MHz · 25 W", K5: "69 MHz · 5 W", AK: "Åkeri", AM: "4 m", MA: "Marin VHF", RP: "Repeatrar" };
 
 function RvView({ x, q, setQ, grp, setGrp, pttMode, setPttMode, tonePanel, setTonePanel }: {
   x: Ctx; q: string; setQ: (v: string) => void; grp: "alla" | Grp; setGrp: (g: "alla" | Grp) => void;
@@ -2112,6 +2126,7 @@ const CSS = [
   ".mdlogo{margin-left:auto;font-weight:800;font-style:italic;font-size:2.6cqw;color:#e8eaee}",
   ".mdbrand{display:inline-flex;align-items:center;gap:.6cqw}.mdbrand .bemb{width:2.6cqw;flex:0 0 auto;filter:grayscale(1) brightness(2.2)}.mdbrand .bword{font-weight:700;font-style:italic;font-size:2.3cqw;letter-spacing:.01em;color:#f4f4f4;white-space:nowrap}",
   ".mdmlogo.mdbrand{flex-direction:column;gap:.3cqw;max-width:92%}.mdmlogo .bemb{width:2.4cqw}.mdmlogo .bword{font-size:1.35cqw}",
+  ".mdmicword{display:block;width:100%;height:auto;overflow:visible}.mdmicword text{font-family:'Barlow',system-ui,sans-serif;font-weight:700;font-style:italic;font-size:14px;letter-spacing:.01em;fill:#f4f4f4}.mdmlogo.mdbrand{width:84%;max-width:84%}",
   ".mdspk{flex:1;min-height:0;border-radius:.8cqw;background:repeating-linear-gradient(180deg,#060606 0 .7cqw,#2a2b2f .7cqw 1.4cqw);box-shadow:inset 0 0 0 .3cqw #0b0c0d}",
   ".mdtxt{font-size:1.05cqw;font-weight:700;letter-spacing:.16em;color:#9aa0a8;text-align:center;white-space:nowrap}",
   ".mdv.offp .mdface button:not(.mdpwr){opacity:.85}",
@@ -2127,7 +2142,7 @@ const CSS = [
   ".mdmic{aspect-ratio:auto;height:62px;flex-direction:row;padding:0 12px;border-radius:30px;gap:10px;justify-content:flex-start}",
   ".mdmtop{position:static;transform:none;width:30px;height:30px;border-radius:50%;order:3}",
   ".mdgrill{width:22%;height:60%;border-radius:10px}",
-  ".mdmlogo{margin:0;font-size:13px;order:4}.mdmlogo.mdbrand{gap:5px}.mdmlogo .bemb{width:18px}.mdmlogo .bword{font-size:14px}",
+  ".mdmlogo{margin:0;font-size:13px;order:4}.mdmlogo.mdbrand{gap:5px}.mdmlogo .bemb{width:18px}.mdmlogo .bword{font-size:14px}.mdmlogo.mdbrand{width:auto;max-width:none}.mdmicword{width:80px}",
   ".mdptt{position:static;flex:1;height:46px;border-radius:24px;background:linear-gradient(180deg,#f08a3c,#c9601a);color:#fff;order:2}",
   ".mdptt span{writing-mode:horizontal-tb;transform:none;font-size:17px;letter-spacing:.16em}",
   ".mdunit{flex:1;min-height:0;max-width:none;padding:0;display:flex}",
