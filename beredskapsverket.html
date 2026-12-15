@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beredskapsverket Läge m/26 — koncept för kommuners kris- och krigsledning</title>
+<meta name="description" content="Beredskapsverket är ett koncept för ett lokalt, offlineklart verktyg för kommuners krisledning: resursöversikt, arbetsorder och samverkan med befintliga system. Status: koncept och planering.">
+<link rel="icon" href="logos/beredskapsverket/favicon-64.png">
+<style>
+:root{--navy:#091424;--navy2:#0E223D;--navy3:#14305A;--line:#1F3A5F;--gold:#F7C922;--orange:#E8731C;--orange2:#F29249;--blue:#0069B4;--ink:#F4F1E8;--mute:#A9BDD8;--mute2:#7F93AE}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--navy);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.6;font-size:16px}
+a{color:var(--orange2)}
+a:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.wrap{max-width:960px;margin:0 auto;padding:0 18px}
+header.top{background:radial-gradient(800px 400px at 80% 20%,var(--navy3) 0%,rgba(20,48,90,0) 70%),var(--navy);border-bottom:2px solid var(--orange)}
+header.top .wrap{padding-top:28px;padding-bottom:26px}
+.brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand img{height:60px;width:auto;max-width:100%}
+.eyebrow{color:var(--orange2);letter-spacing:.14em;text-transform:uppercase;font-size:.78rem;font-weight:700}
+h1{font-size:clamp(1.5rem,4.5vw,2.2rem);line-height:1.2;margin:.3em 0 .2em}
+.lead{color:var(--mute);margin:0;max-width:62ch}
+.status{display:inline-block;margin-top:14px;border:1px solid var(--orange);color:var(--orange2);border-radius:999px;padding:3px 12px;font-size:.85rem;font-weight:600}
+nav.toc{margin:18px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+nav.toc a{color:var(--mute);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:.85rem}
+nav.toc a:hover{color:var(--orange2);border-color:var(--orange)}
+main .wrap{padding-top:22px;padding-bottom:40px}
+section{margin:34px 0}
+h2{font-size:1.4rem;margin:0 0 12px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:1.12rem;margin:22px 0 10px;color:var(--orange2)}
+.callout{background:var(--navy2);border:1px solid var(--line);border-left:4px solid var(--orange);border-radius:10px;padding:14px 16px;margin:14px 0}
+.callout strong.lbl{color:var(--orange2)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:.92rem;min-width:480px}
+th,td{text-align:left;vertical-align:top;padding:9px 11px;border-bottom:1px solid var(--line)}
+th{background:var(--navy3);color:var(--orange2);font-weight:600}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:14px 0}
+.card{background:var(--navy2);border:1px solid var(--line);border-top:3px solid var(--orange);border-radius:10px;padding:14px 16px}
+.card.v2{border-top-color:var(--blue)}
+.card.later{border-top-color:var(--mute2)}
+.card h3{margin:0 0 6px;color:var(--ink);font-size:1.05rem}
+.card .tag{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--orange2);margin-bottom:6px}
+.card.v2 .tag{color:#5FB0EA}
+.card.later .tag{color:var(--mute)}
+.card ul{margin:0;padding-left:1.1em}
+.card li{margin:4px 0;color:var(--mute)}
+.card li b{color:var(--ink);font-weight:600}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.pills span{background:var(--navy2);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:.9rem}
+.family{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:14px 0}
+.fam{background:var(--navy2);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.fam img.logo{height:46px;width:auto;max-width:100%;align-self:flex-start}
+.fam img.shot{width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+.fam p{margin:0;color:var(--mute);font-size:.95rem}
+.fam .here{color:var(--orange2);font-weight:600;font-size:.85rem}
+ul li{margin:6px 0}
+footer{border-top:1px solid var(--line);color:var(--mute2);font-size:.85rem}
+footer .wrap{padding-top:16px;padding-bottom:26px}
+@media (max-width:600px){.brand img{height:46px}table{font-size:.86rem}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <img src="logos/beredskapsverket/beredskapsverket-horiz-lage-dark.png" alt="Beredskapsverket Läge m/26" width="255" height="60">
+      <div class="eyebrow">Verken · Koncept</div>
+    </div>
+    <h1>Beredskapsverket — ett system för kommuners kris- och krigsledning</h1>
+    <p class="lead">Ett lokalt, offlineklart verktyg där en kommun ser sina resurser, skickar och följer upp arbetsorder och samverkar med de system som redan finns.</p>
+    <span class="status">Status: koncept och planering — inget färdigt system ännu</span>
+    <nav class="toc" aria-label="Innehåll">
+      <a href="#vad">Vad är det?</a>
+      <a href="#luckan">Luckan</a>
+      <a href="#samverkan">Samverkan</a>
+      <a href="#funktioner">Funktioner</a>
+      <a href="#verken">Verken</a>
+    </nav>
+  </div>
+</header>
+<main>
+<div class="wrap">
+
+<section id="vad">
+  <h2>Vad är Beredskapsverket?</h2>
+  <p>Beredskapsverket är tänkt som kommunens eget ledningsstöd vid kris och krig. Kärnan är tre saker: en <strong>resursöversikt</strong> (personal, fordon, materiel, reservkraft, lokaler), <strong>arbetsorder</strong> som skickas ut, kvitteras och följs upp, och en <strong>gemensam karta</strong> över läget i kommunen. Systemet ska ligga på kommunens egen server, fungera även när internet är nere och kunna skrivas ut på papper.</p>
+  <p>Namnet och loggan hör ihop med de andra verken: samma emaljskylt och typsnitt som Störningsverket, men med orange skiva. Loggan visar en muralkrona (kommunen), en stjärna (lägesbilden), pilar för order ut och resurser in samt ett litet hus för trygghetspunkten.</p>
+</section>
+
+<section id="luckan">
+  <h2>Luckan det ska fylla</h2>
+  <p>Sverige har redan WIS för delad lägesbild, Rakel (på sikt SWEN) för samband och RIB/Lupp för räddningstjänstens arbete. Beredskapsverket ska inte konkurrera med dem utan ta det bästa från var och en.</p>
+  <div class="callout"><strong class="lbl">Så långt jag har sett:</strong> i de öppna källor som granskats hittades inget verktyg som ger en kommun resursöversikt, arbetsorder med uppföljning och drift helt utan internet i samma system. Det är en egen bedömning från en första genomgång av webbkällor, inte en slutgiltig kartläggning. Flera system (till exempel DSS/Prodigy, Saabs produkter och finska system) är ännu inte genomgångna.</div>
+</section>
+
+<section id="samverkan">
+  <h2>Samverkan med befintliga system</h2>
+  <p>Planerade kopplingar, via öppna API:er där sådana finns:</p>
+  <div class="pills"><span>WIS (MCF)</span><span>Krisinformation.se</span><span>SMHI varningar</span><span>Trafikverket</span><span>Lantmäteriet</span><span>Rakel / SWEN</span></div>
+  <ul>
+    <li><strong>Krisinformation, SMHI, Trafikverket och Lantmäteriet</strong> har öppna data som kan läggas som lager på kartan (VMA, vädervarningar, avstängda vägar, bakgrundskartor lagrade lokalt för offline).</li>
+    <li><strong>WIS:</strong> något öppet API har inte hittats. Första steget är manuell export och import (fil eller rapport); automatisk koppling förutsätter samråd med MCF.</li>
+    <li><strong>Reservväg via radio:</strong> arbetsorder och lägesrapporter ska kunna skickas som Winlink-meddelanden över kortvåg och VHF, med hjälp av radioamatörer och FRO.</li>
+  </ul>
+</section>
+
+<section id="funktioner">
+  <h2>Funktioner och prioritet</h2>
+  <p>Det som behövs när allt annat är trasigt kommer först.</p>
+  <div class="grid">
+    <div class="card">
+      <span class="tag">Första versionen (MVP)</span>
+      <ul>
+        <li><b>Resursregister</b> med plats och status</li>
+        <li><b>Arbetsorder:</b> skapa, skicka, kvittera, avsluta</li>
+        <li><b>Karta</b> med resurser, order och externa lager</li>
+        <li><b>Personal och frivilliga:</b> kompetens, inkallning, svar</li>
+        <li><b>Trygghetspunkter:</b> öppen, reservkraft, besökare, behov</li>
+        <li><b>Händelselogg</b> som sparar beslut och åtgärder</li>
+        <li><b>Offline och papperskopia:</b> lokal server, synk, utskrift</li>
+        <li><b>Manuell export/import</b> mot WIS</li>
+      </ul>
+    </div>
+    <div class="card v2">
+      <span class="tag">Version 2</span>
+      <ul>
+        <li><b>Kritisk infrastruktur:</b> vatten, värme, el, drivmedel, livsmedel</li>
+        <li><b>Logistik och förråd</b></li>
+        <li><b>Stabsstöd:</b> mallar och checklistor</li>
+        <li><b>Reservsamband</b> via Winlink/radio</li>
+        <li><b>Kommunikation till invånare</b></li>
+        <li><b>Övningsläge</b></li>
+        <li><b>Samverkan med grannkommuner</b></li>
+      </ul>
+    </div>
+    <div class="card later">
+      <span class="tag">Senare</span>
+      <ul>
+        <li><b>Register över sårbara personer</b> (till exempel hemtjänsttagare). Förutsätter att regler om dataskydd och sekretess är utredda, så det byggs sist och hålls separat.</li>
+      </ul>
+    </div>
+  </div>
+  <p style="color:var(--mute)">Sekretess och säkerhetsskydd ska utredas innan något tas i drift. Ett förslag till ny lag om kommuners och regioners grundläggande beredskap är aktuellt, men om den har beslutats är inte kontrollerat här.</p>
+</section>
+
+<section id="verken">
+  <h2>Verken</h2>
+  <p>Beredskapsverket är det tredje verket i familjen, tillsammans med Radioverket och Störningsverket.</p>
+  <div class="family">
+    <div class="fam">
+      <img class="logo" src="logos/radioverket-v2-horiz-dark.png" alt="Radioverket Aurora m/26">
+      <p>Webbkontrollpanel (simulator) för mobilradio och handradio. Ingen riktig radio är ansluten.</p>
+      <a href="index.html">Öppna Radioverket →</a>
+      <a href="interfacekort.html">Teknisk rapport: eget interfacekort →</a>
+    </div>
+    <div class="fam">
+      <img class="logo" src="logos/storningsverket/storningsverket-logo.png" alt="Störningsverket Pejl m/26">
+      <p>Lednings- och pejlsystem för GNSS-störning över Sverige och Östersjön. Egna sensorer och öppna källor, samlad lägesbild.</p>
+      <img class="shot" src="logos/storningsverket/storningsverket-lagesbild.png" alt="Störningsverket: lägesbild med larmlista och karta över Östersjön" loading="lazy">
+      <span class="here">Bilden är en skärmdump. Koden är inte publicerad.</span>
+    </div>
+    <div class="fam">
+      <img class="logo" src="logos/beredskapsverket/beredskapsverket-horiz-lage-dark.png" alt="Beredskapsverket Läge m/26">
+      <p>Koncept för kommuners kris- och krigsledning. Du är här.</p>
+      <span class="here">Status: koncept och planering</span>
+    </div>
+  </div>
+</section>
+
+</div>
+</main>
+<footer><div class="wrap">Beredskapsverket Läge m/26 · Verken · Koncept 2026-12. Allt på sidan är planer och förslag, inte ett färdigt system.</div></footer>
+</body>
+</html>
