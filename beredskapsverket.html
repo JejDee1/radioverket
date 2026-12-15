@@ -71,14 +71,15 @@ footer .wrap{padding-top:16px;padding-bottom:26px}
     </div>
     <h1>Beredskapsverket — ett system för kommuners kris- och krigsledning</h1>
     <p class="lead">Ett lokalt, offlineklart verktyg där en kommun ser sina resurser, skickar och följer upp arbetsorder och samverkar med de system som redan finns.</p>
-    <span class="status">Status: koncept och planering — första simulatorn (v0.1) finns att prova</span>
-    <div class="callout"><strong class="lbl">Prova simulatorn:</strong> <a href="https://jejdee1.github.io/beredskapsverket/">Beredskapsverket simulator v0.1 →</a><br><span style="color:var(--mute)">Lägesbild, resurser, arbetsordrar och ett självroutande sambandsnät för FRO (IP, LoRa, VHF/UHF-packet, HF). Allt körs i webbläsaren – inga riktiga radiosändningar. Källkod: <a href="https://github.com/JejDee1/beredskapsverket">github.com/JejDee1/beredskapsverket</a>.</span></div>
+    <span class="status">Status: koncept och planering — simulatorn (v0.2) finns att prova</span>
+    <div class="callout"><strong class="lbl">Prova simulatorn:</strong> <a href="https://jejdee1.github.io/beredskapsverket/">Beredskapsverket simulator v0.2 →</a><br><span style="color:var(--mute)">Lägesbild, resurser, arbetsordrar och ett självroutande sambandsnät för FRO (IP, LoRa, VHF/UHF-packet, HF). Nytt: vinterövning i Mölndal med snöröjning, Mölndal Energi, grannkommuner, Hemvärnet och MOLOS. Allt körs i webbläsaren – inga riktiga radiosändningar. Källkod: <a href="https://github.com/JejDee1/beredskapsverket">github.com/JejDee1/beredskapsverket</a>.</span></div>
     <nav class="toc" aria-label="Innehåll">
       <a href="#vad">Vad är det?</a>
       <a href="#luckan">Luckan</a>
       <a href="#samverkan">Samverkan</a>
       <a href="#swen">SWEN</a>
       <a href="#funktioner">Funktioner</a>
+      <a href="#vinter">Vinterövning Mölndal</a>
       <a href="#verken">Verken</a>
     </nav>
   </div>
@@ -177,6 +178,22 @@ footer .wrap{padding-top:16px;padding-bottom:26px}
   <p style="color:var(--mute)">Sekretess och säkerhetsskydd ska utredas innan något tas i drift. Ett förslag till ny lag om kommuners och regioners grundläggande beredskap är aktuellt, men om den har beslutats är inte kontrollerat här.</p>
 </section>
 
+<section id="vinter">
+  <h2>Övning Vinter 27 – Mölndal (simulator v0.2)</h2>
+  <div class="callout"><strong class="lbl">Övning:</strong> platser och fordon är exempel, inte Mölndals stads verkliga planering. Orter och offentliga adresser är verkliga; fordon, anrop, sambandsplatser, sträckor, elnät, siffror och händelser är påhittade. Inga personuppgifter.</div>
+  <p>Simulatorn har fått ett vinterscenario i Mölndal. Staben sitter i stadshuset (Göteborgsvägen 11–17) och driftledningen för vinterväghållning på Stadsservice depå (Skedebrogatan 1). De tre trygghetspunkterna är de som Mölndals stad anger: Aktiviteten och Fässbergsskolan, Streteredsskolan och Streteredsbadet i Kållered och Almåshallen och Almåsskolan i Lindome.</p>
+  <div class="grid">
+    <div class="card"><h3>Vinterväghållning</h3><p>Sträckor i prioklass 1–3 på kartan, egen regi och entreprenör, automatisk eller manuell fördelning och omfördelning. Fordon med filtrerbara förmågor: plog, saltspridare, sandspridare, lastning och lyft (Scania med plog och saltspridare, VW T6 och Isuzu D-Max med Hilltip, Volvo L70, Valtra, Scania kranbilar). Lager för diesel, salt och sand, förarnas passgräns och larm för snödjup och underkylt regn. Uppföljningen av plogning och halkbekämpning kan exporteras till CSV och GeoJSON.</p></div>
+    <div class="card"><h3>Mölndal Energi</h3><p>El- och fjärrvärmenätet visas schematiskt per område, med beredskapsroller utan namn (felavhjälpning el, fjärrvärmejour, driftcentral). Ett avbrott slår ut IP i området, påverkar trygghetspunkter och värmestugor och ger larm om sårbara hushåll (aggregerat antal).</p></div>
+    <div class="card"><h3>Grannkommuner</h3><p>Härryda, Göteborg och Kungsbacka ingår i en gemensam lägesbild. Resurser begärs och lånas ut över sambandsnätet, och gemensamma händelser (trafikstopp på väg 40 och E6) följs över kommungränsen.</p></div>
+    <div class="card"><h3>Hemvärnet</h3><p>Bandvagn 206 för terräng, sjuktransport och snö. Kommunen skickar en <em>begäran om stöd</em> enligt förordningen (2002:375) om Försvarsmaktens stöd till civil verksamhet. Försvarsmakten beslutar och leder; kommunen ger inga order direkt.</p></div>
+    <div class="card"><h3>MOLOS</h3><p>Mobilt lednings- och sambandsstöd hos Svenska kraftnät, bemannat av operatörer som FRO utbildat, med bandvagnar och terrängfordon. I övningen avropar Mölndal Energi MOLOS via Svenska kraftnät vid avbrottet. Gruppen syns i FRO-operatörens vy och i sambandsnätet. Hur data ska utbytas digitalt är en öppen fråga; inget API är påhittat. Källor: <a href="https://fro.se/civila_uppdrag/svenska-kraftnat-molos/">fro.se</a>, <a href="https://www.svk.se/sakerhet-och-beredskap/elberedskap/reparationsberedskap/utbildning-for-frivilligresurser/">svk.se</a>.</p></div>
+    <div class="card"><h3>Uppspelbar övning</h3><p>Manus i steg: snöoväder, prioriterad snöröjning, strömavbrott, värmestugor, Bv 206, MOLOS, lån mellan kommunerna, trafikstopp och återställning. Utfallet visar väntetider per prioklass, tid till återställning och ledtider. Vädret är simulerat; SMHI:s öppna data och Trafikverkets VViS är planerade.</p></div>
+  </div>
+  <img class="shot" src="logos/beredskapsverket/beredskapsverket-vinter-lagesbild.png" alt="Beredskapsverket simulator v0.2: lägesbild för vinterövningen i Mölndal med snöröjningssträckor, strömavbrott och värmestugor" loading="lazy" style="width:100%;border:1px solid var(--line);border-radius:10px;margin-top:14px">
+  <p><a href="https://jejdee1.github.io/beredskapsverket/#ovning">Öppna vinterövningen i simulatorn →</a></p>
+</section>
+
 <section id="verken">
   <h2>Verken</h2>
   <p>Beredskapsverket är det tredje verket i familjen, tillsammans med Radioverket och Störningsverket.</p>
@@ -196,7 +213,7 @@ footer .wrap{padding-top:16px;padding-bottom:26px}
     <div class="fam">
       <img class="logo" src="logos/beredskapsverket/beredskapsverket-horiz-lage-dark.png" alt="Beredskapsverket Läge m/26">
       <p>Koncept för kommuners kris- och krigsledning. Du är här.</p>
-      <a href="https://jejdee1.github.io/beredskapsverket/">Öppna simulatorn v0.1 →</a>
+      <a href="https://jejdee1.github.io/beredskapsverket/">Öppna simulatorn v0.2 →</a>
       <span class="here">Status: koncept och simulator</span>
     </div>
   </div>
